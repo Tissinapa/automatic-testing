@@ -1,5 +1,5 @@
 def main():
-    print("Hello from agentic-testing-thesis!")
+    print("Hello from ai-testing")
 
 
 if __name__ == "__main__":

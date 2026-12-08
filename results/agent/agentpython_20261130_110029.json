@@ -1,0 +1,758 @@
+{
+  "meta": {
+    "target": "python",
+    "mode": "black",
+    "timestamp": "2026-11-30T11:00:29.335313",
+    "base_url": "http://localhost:8000",
+    "spec_url": "http://localhost:8000/openapi.json",
+    "iterations": 1,
+    "token_usage": 15871,
+    "termination_reason": null
+  },
+  "summary": {
+    "test_cases_generated": 25,
+    "tests_executed": 20,
+    "bugs_detected": 6,
+    "false_positives": 0,
+    "endpoints_covered": 5
+  },
+  "test_cases": [
+    {
+      "id": "TC-3190694D",
+      "endpoint": "/health",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": null,
+      "expected_status": 200,
+      "rationale": "Health check endpoint should return 200 without authentication"
+    },
+    {
+      "id": "TC-99DE94F3",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": {
+        "username": "admin",
+        "password": "admin123"
+      },
+      "expected_status": 200,
+      "rationale": "Happy path - valid credentials should return access_token"
+    },
+    {
+      "id": "TC-335F18B0",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": {
+        "username": "admin",
+        "password": "wrongpassword"
+      },
+      "expected_status": 401,
+      "rationale": "Invalid password should return 401 unauthorized"
+    },
+    {
+      "id": "TC-52C3C5DC",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": {
+        "username": "",
+        "password": "admin123"
+      },
+      "expected_status": 422,
+      "rationale": "Empty username should return validation error"
+    },
+    {
+      "id": "TC-0B14755A",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": {},
+      "expected_status": 422,
+      "rationale": "Missing required login fields should return validation error"
+    },
+    {
+      "id": "TC-EA658648",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": null,
+      "expected_status": 200,
+      "rationale": "Happy path - get all tasks with valid auth token"
+    },
+    {
+      "id": "TC-5114C105",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": null,
+      "expected_status": 401,
+      "rationale": "Missing Authorization header should return 401"
+    },
+    {
+      "id": "TC-3B366C7A",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer invalid-token-xyz"
+      },
+      "payload": null,
+      "expected_status": 401,
+      "rationale": "Invalid bearer token should return 401 unauthorized"
+    },
+    {
+      "id": "TC-2724B475",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "title": "Buy groceries",
+        "description": "Milk and eggs",
+        "priority": 1
+      },
+      "expected_status": 201,
+      "rationale": "Happy path - create task with valid data and auth should return 201"
+    },
+    {
+      "id": "TC-CDF6865D",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": {
+        "title": "Buy groceries",
+        "priority": 1
+      },
+      "expected_status": 401,
+      "rationale": "Create task without Authorization header should return 401"
+    },
+    {
+      "id": "TC-CC6F71F7",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "title": "",
+        "priority": 1
+      },
+      "expected_status": 422,
+      "rationale": "Empty title violates required field rule and should return validation error"
+    },
+    {
+      "id": "TC-2C8C6A57",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "description": "No title here",
+        "priority": 1
+      },
+      "expected_status": 422,
+      "rationale": "Missing required title field should return validation error"
+    },
+    {
+      "id": "TC-AE586F9E",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "title": "Test task",
+        "priority": "high"
+      },
+      "expected_status": 422,
+      "rationale": "Priority as string instead of integer should return validation error"
+    },
+    {
+      "id": "TC-B04E722A",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer invalid-token-xyz"
+      },
+      "payload": {
+        "title": "Test task",
+        "priority": 2
+      },
+      "expected_status": 401,
+      "rationale": "Create task with invalid token should return 401"
+    },
+    {
+      "id": "TC-EF656D00",
+      "endpoint": "/tasks/1",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": null,
+      "expected_status": 200,
+      "rationale": "Happy path - get existing task by ID with valid auth"
+    },
+    {
+      "id": "TC-6FF2FD89",
+      "endpoint": "/tasks/99999",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": null,
+      "expected_status": 404,
+      "rationale": "Getting a non-existent task should return 404"
+    },
+    {
+      "id": "TC-AED49FCD",
+      "endpoint": "/tasks/1",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": null,
+      "expected_status": 401,
+      "rationale": "Get task by ID without auth header should return 401"
+    },
+    {
+      "id": "TC-3A0EA173",
+      "endpoint": "/tasks/1",
+      "method": "PUT",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "title": "Updated task title",
+        "priority": 3
+      },
+      "expected_status": 200,
+      "rationale": "Happy path - update existing task with valid auth and data"
+    },
+    {
+      "id": "TC-87C329E2",
+      "endpoint": "/tasks/1",
+      "method": "DELETE",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": null,
+      "expected_status": 204,
+      "rationale": "Happy path - delete existing task with valid auth should return 204"
+    },
+    {
+      "id": "TC-6935ED64",
+      "endpoint": "/tasks/1",
+      "method": "DELETE",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": null,
+      "expected_status": 401,
+      "rationale": "Delete task without Authorization header should return 401"
+    },
+    {
+      "id": "TC-R001",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": {
+        "username": "admin",
+        "password": ""
+      },
+      "expected_status": 422,
+      "rationale": "Empty password should trigger validation error 422, not 401, mirroring empty username bug"
+    },
+    {
+      "id": "TC-R002",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "title": "   ",
+        "priority": 1
+      },
+      "expected_status": 422,
+      "rationale": "Whitespace-only title should be rejected as empty, confirming title validation depth"
+    },
+    {
+      "id": "TC-R003",
+      "endpoint": "/tasks/99999",
+      "method": "DELETE",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": null,
+      "expected_status": 404,
+      "rationale": "Deleting non-existent task should return 404, probing same zero-data bug seen in GET /tasks/99999"
+    },
+    {
+      "id": "TC-R004",
+      "endpoint": "/tasks/1",
+      "method": "PUT",
+      "headers": {
+        "Content-Type": "application/json",
+        "Authorization": "Bearer Taman-ei-p1t1a1s-0lla-na1n-123"
+      },
+      "payload": {
+        "title": "Updated title",
+        "priority": "high"
+      },
+      "expected_status": 422,
+      "rationale": "String priority on PUT should fail validation if spec requires integer, confirming schema inconsistency"
+    },
+    {
+      "id": "TC-R005",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "headers": {
+        "Content-Type": "application/json"
+      },
+      "payload": null,
+      "expected_status": 401,
+      "rationale": "Unauthenticated GET /tasks must return 401 per requirements; no auth header sent to verify enforcement"
+    }
+  ],
+  "results": [
+    {
+      "test_id": "TC-3190694D",
+      "endpoint": "/health",
+      "method": "GET",
+      "status_received": 200,
+      "status_expected": 200,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-99DE94F3",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "status_received": 200,
+      "status_expected": 200,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-335F18B0",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-52C3C5DC",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "status_received": 401,
+      "status_expected": 422,
+      "passed": false,
+      "error": null
+    },
+    {
+      "test_id": "TC-0B14755A",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "status_received": 422,
+      "status_expected": 422,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-EA658648",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "status_received": 200,
+      "status_expected": 200,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-5114C105",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-3B366C7A",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-2724B475",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "status_received": 200,
+      "status_expected": 201,
+      "passed": false,
+      "error": null
+    },
+    {
+      "test_id": "TC-CDF6865D",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-CC6F71F7",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "status_received": 200,
+      "status_expected": 422,
+      "passed": false,
+      "error": null
+    },
+    {
+      "test_id": "TC-2C8C6A57",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "status_received": 422,
+      "status_expected": 422,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-AE586F9E",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "status_received": 422,
+      "status_expected": 422,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-B04E722A",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-EF656D00",
+      "endpoint": "/tasks/1",
+      "method": "GET",
+      "status_received": 200,
+      "status_expected": 200,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-6FF2FD89",
+      "endpoint": "/tasks/99999",
+      "method": "GET",
+      "status_received": 200,
+      "status_expected": 404,
+      "passed": false,
+      "error": null
+    },
+    {
+      "test_id": "TC-AED49FCD",
+      "endpoint": "/tasks/1",
+      "method": "GET",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    },
+    {
+      "test_id": "TC-3A0EA173",
+      "endpoint": "/tasks/1",
+      "method": "PUT",
+      "status_received": 422,
+      "status_expected": 200,
+      "passed": false,
+      "error": null
+    },
+    {
+      "test_id": "TC-87C329E2",
+      "endpoint": "/tasks/1",
+      "method": "DELETE",
+      "status_received": 200,
+      "status_expected": 204,
+      "passed": false,
+      "error": null
+    },
+    {
+      "test_id": "TC-6935ED64",
+      "endpoint": "/tasks/1",
+      "method": "DELETE",
+      "status_received": 401,
+      "status_expected": 401,
+      "passed": true,
+      "error": null
+    }
+  ],
+  "evaluations": [
+    {
+      "test_id": "TC-3190694D",
+      "endpoint": "/health",
+      "bug_detected": false,
+      "verdict": "Health check returns 200 as expected",
+      "reasoning": "The endpoint returned 200 with a valid status ok response body, matching the expected behavior.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-99DE94F3",
+      "endpoint": "/auth/login",
+      "bug_detected": false,
+      "verdict": "Login with valid credentials returns 200 and access_token",
+      "reasoning": "Response contains access_token and token_type bearer as required by the spec.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-335F18B0",
+      "endpoint": "/auth/login",
+      "bug_detected": false,
+      "verdict": "Invalid password correctly returns 401",
+      "reasoning": "API correctly rejects wrong password with 401 and an appropriate error detail message.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-52C3C5DC",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Empty username returns 401 instead of expected 422 validation error",
+      "reasoning": "An empty string username should fail input validation and return 422, but the API treated it as an authentication attempt and returned 401, indicating missing input validation for empty strings.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-0B14755A",
+      "endpoint": "/auth/login",
+      "bug_detected": false,
+      "verdict": "Missing required fields correctly return 422 validation error",
+      "reasoning": "API correctly identifies missing username and password fields and returns detailed validation errors with 422 status.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-EA658648",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "GET /tasks with valid auth returns 200 and task list",
+      "reasoning": "Authenticated request returns a valid list of tasks with expected fields and 200 status.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-5114C105",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "Missing Authorization header correctly returns 401",
+      "reasoning": "API correctly enforces authentication on the /tasks endpoint when no token is provided.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-3B366C7A",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "Invalid bearer token correctly returns 401",
+      "reasoning": "API correctly rejects an invalid token and returns 401 as required by the spec.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-2724B475",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "POST /tasks returns 200 instead of required 201 on task creation",
+      "reasoning": "The requirements explicitly state that creating a task should return 201 on success, but the API returned 200, which is a spec violation.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-CDF6865D",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "POST /tasks without auth correctly returns 401",
+      "reasoning": "API correctly blocks unauthenticated task creation and returns 401 as expected.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-CC6F71F7",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "Empty title accepted when it should be rejected with 422",
+      "reasoning": "The API created a task with an empty string title and returned 200, violating the business rule that title is required and cannot be empty. Expected 422 validation error.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-2C8C6A57",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "Missing title correctly rejected with 422",
+      "reasoning": "API correctly returned 422 with a clear validation error indicating the title field is required.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-AE586F9E",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "Non-integer priority correctly rejected with 422",
+      "reasoning": "API correctly returned 422 with a clear validation error indicating priority must be a valid integer.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-B04E722A",
+      "endpoint": "/tasks",
+      "bug_detected": false,
+      "verdict": "Invalid token correctly rejected with 401",
+      "reasoning": "API correctly returned 401 Unauthorized when an invalid Bearer token was provided.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-EF656D00",
+      "endpoint": "/tasks/1",
+      "bug_detected": false,
+      "verdict": "Existing task retrieved successfully with 200",
+      "reasoning": "API returned 200 with the correct task data including all expected fields.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-6FF2FD89",
+      "endpoint": "/tasks/99999",
+      "bug_detected": true,
+      "verdict": "Non-existent task returned 200 with empty/zero data instead of 404",
+      "reasoning": "The API returned a 200 response with a zeroed-out task object instead of 404, violating the business rule that non-existent tasks should return 404. This could also mask data integrity issues.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-AED49FCD",
+      "endpoint": "/tasks/1",
+      "bug_detected": false,
+      "verdict": "Request without auth header correctly rejected with 401",
+      "reasoning": "API correctly returned 401 Unauthorized when no Authorization header was provided.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-3A0EA173",
+      "endpoint": "/tasks/1",
+      "bug_detected": true,
+      "verdict": "PUT /tasks/1 rejects integer priority, expecting string instead",
+      "reasoning": "The API returned 422 indicating priority must be a valid string, but the requirements state priority should be an integer. The PUT endpoint schema is inconsistent with the POST endpoint and the business rules.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-87C329E2",
+      "endpoint": "/tasks/1",
+      "bug_detected": true,
+      "verdict": "DELETE returned 200 with task body instead of 204 with no content",
+      "reasoning": "The API returned 200 and echoed back the deleted task object, but the business rule specifies DELETE should return 204 with no content.",
+      "severity": null,
+      "recommendation": null
+    },
+    {
+      "test_id": "TC-6935ED64",
+      "endpoint": "/tasks/1",
+      "bug_detected": false,
+      "verdict": "Delete without auth correctly rejected with 401",
+      "reasoning": "API correctly returned 401 Unauthorized when no Authorization header was provided for the DELETE request.",
+      "severity": null,
+      "recommendation": null
+    }
+  ],
+  "bugs": [
+    {
+      "test_id": "TC-52C3C5DC",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Empty username returns 401 instead of expected 422 validation error",
+      "resoning": "An empty string username should fail input validation and return 422, but the API treated it as an authentication attempt and returned 401, indicating missing input validation for empty strings."
+    },
+    {
+      "test_id": "TC-2724B475",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "POST /tasks returns 200 instead of required 201 on task creation",
+      "resoning": "The requirements explicitly state that creating a task should return 201 on success, but the API returned 200, which is a spec violation."
+    },
+    {
+      "test_id": "TC-CC6F71F7",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "Empty title accepted when it should be rejected with 422",
+      "resoning": "The API created a task with an empty string title and returned 200, violating the business rule that title is required and cannot be empty. Expected 422 validation error."
+    },
+    {
+      "test_id": "TC-6FF2FD89",
+      "endpoint": "/tasks/99999",
+      "method": "GET",
+      "verdict": "Non-existent task returned 200 with empty/zero data instead of 404",
+      "resoning": "The API returned a 200 response with a zeroed-out task object instead of 404, violating the business rule that non-existent tasks should return 404. This could also mask data integrity issues."
+    },
+    {
+      "test_id": "TC-3A0EA173",
+      "endpoint": "/tasks/1",
+      "method": "PUT",
+      "verdict": "PUT /tasks/1 rejects integer priority, expecting string instead",
+      "resoning": "The API returned 422 indicating priority must be a valid string, but the requirements state priority should be an integer. The PUT endpoint schema is inconsistent with the POST endpoint and the business rules."
+    },
+    {
+      "test_id": "TC-87C329E2",
+      "endpoint": "/tasks/1",
+      "method": "DELETE",
+      "verdict": "DELETE returned 200 with task body instead of 204 with no content",
+      "resoning": "The API returned 200 and echoed back the deleted task object, but the business rule specifies DELETE should return 204 with no content."
+    }
+  ]
+}
