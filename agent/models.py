@@ -60,6 +60,7 @@ class AgentConfig(BaseModel):
     #auth_token: Optional[str] = None
     requirements: Optional[str] = None
     source_code: Optional[str] = None
+    repo_path: Optional[str] = None   # set -> multi-file white-box via RAG
         
 # For LangGraph state
 class AgentState(TypedDict):

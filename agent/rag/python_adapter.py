@@ -62,22 +62,39 @@ class PythonAdapter:
         )
         chunks: list[CodeChunk] = []
 
-        def add(node, qual: str, kind: str):
-            start = min([node.lineno] + [d.lineno for d in node.decorator_list])
+        def emit(qual: str, kind: str, start: int, end: int, text: str):
             chunks.append(CodeChunk(
                 id=f"{rel}::{qual}", path=rel, language=self.language, name=qual,
-                kind=kind, start_line=start, end_line=node.end_lineno,
-                text="\n".join(lines[start - 1:node.end_lineno]),
+                kind=kind, start_line=start, end_line=end, text=text[:6000],
                 imports=imports, is_test=_is_test(rel),
             ))
 
+        def seg(n) -> str:
+            return "\n".join(lines[n.lineno - 1:n.end_lineno])
+
+        def add_func(node, qual: str, kind: str):
+            start = min([node.lineno] + [d.lineno for d in node.decorator_list])
+            emit(qual, kind, start, node.end_lineno, "\n".join(lines[start - 1:node.end_lineno]))
+
         for node in tree.body:
             if isinstance(node, FUNC_TYPES):
-                add(node, node.name, "function")
+                add_func(node, node.name, "function")
             elif isinstance(node, ast.ClassDef):
                 for sub in node.body:
                     if isinstance(sub, FUNC_TYPES):
-                        add(sub, f"{node.name}.{sub.name}", "method")
+                        add_func(sub, f"{node.name}.{sub.name}", "method")
+                # fields only (schemas, ORM columns); methods are separate chunks
+                fields = [n for n in node.body if not isinstance(n, FUNC_TYPES)]
+                if fields:
+                    emit(node.name, "class", node.lineno, node.end_lineno,
+                         lines[node.lineno - 1] + "\n" + "\n".join(seg(n) for n in fields))
+
+        # constants, router/app setup, config: one chunk per file
+        mod = [n for n in tree.body
+               if not isinstance(n, (ast.Import, ast.ImportFrom, ast.ClassDef) + FUNC_TYPES)]
+        if mod:
+            emit("<module>", "module", mod[0].lineno, mod[-1].end_lineno,
+                 "\n".join(seg(n) for n in mod))
         return chunks
 
     def find_handlers(self, root: Path) -> list[Handler]:

@@ -69,7 +69,7 @@ uv run schemathesis run http://localhost:8080/v3/api-docs \
 -----AGENT--------
 
 FOR PYTHON 
-
+python -m agent.run --target python --base-url http://localhost:8000 --spec-url http://localhost:8000/openapi.json --mode white --token-budget 150000 --repo A:\fastapi-target-thesis --requirements docs/requirements_python.md
 
 
 python -m agent.run --target python --base-url http://localhost:8000 --spec-url http://localhost:8000/openapi.json --mode black --token-budget 30000
@@ -113,6 +113,18 @@ for b in data['bugs']:
     print(f\"  {b['method']} {b['endpoint']} — {b['verdict']}\")
 "
 
+Test result skripts
+python -c "
+import json
+with open('results/agent/agentpython_20261214_120454.json') as f:
+    data = json.load(f)
+print('Summary:', data['summary'])
+print()
+print('Bugs:')
+for b in data['bugs']:
+    print(f\"  {b['method']} {b['endpoint']} — {b['verdict']}\")
+"
+
 # Black-box Python
 python -m agent.run --target python --base-url http://localhost:8000 --spec-url http://localhost:8000/openapi.json --mode black --requirements docs/requirements_python.md --token-budget 40000
 
@@ -135,3 +147,14 @@ python -m agent.run --target java --base-url http://localhost:8080 --spec-url ht
 run results
 python metrics/collection.py
 python metrics/compare.py
+
+
+
+# Example 
+git add ui/app.py
+git commit -m "feat: Streamlit UI with filtering and reflection section"
+git checkout main
+git merge feature/streamlit-ui
+git push origin main
+git branch -d feature/streamlit-ui
+git push origin --delete feature/streamlit-ui

@@ -57,6 +57,12 @@ def parse_args():
         default=None,
         help="Path to source code file for white-box mode"            
     )
+    parser.add_argument(
+        "--repo",
+        type=str,
+        default=None,
+        help="Path to the repository for multi-file white-box analysis (RAG)"
+    )
 
     
     return parser.parse_args()
@@ -82,7 +88,8 @@ async def run(args):
         mode= args.mode,
         max_iterations= args.max_iterations,
         token_budget= args.token_budget,
-        requirements=args.requirements
+        requirements=args.requirements,
+        repo_path=args.repo,
     )
     initial_state: AgentState={
         "config": config,

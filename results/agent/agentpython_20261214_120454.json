@@ -1,0 +1,761 @@
+{
+  "meta": {
+    "target": "python",
+    "mode": "white",
+    "timestamp": "2026-12-14T12:04:54.865697",
+    "base_url": "http://localhost:8000",
+    "spec_url": "http://localhost:8000/openapi.json",
+    "iterations": 1,
+    "token_usage": 17255,
+    "termination_reason": null
+  },
+  "summary": {
+    "test_cases_generated": 0,
+    "tests_executed": 0,
+    "bugs_detected": 46,
+    "false_positives": 0,
+    "endpoints_covered": 0
+  },
+  "test_cases": [],
+  "results": [],
+  "evaluations": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Hardcoded credentials in source code",
+      "reasoning": "VALID_USERNAME and VALID_password are hardcoded as 'admin' and 'admin123' directly in source. Anyone with code access has credentials.",
+      "severity": "critical",
+      "recommendation": "Load credentials from environment variables or a secrets manager, never hardcode them in source."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Hardcoded static access token returned on login",
+      "reasoning": "The access_token 'Taman-ei-p1t1a1s-0lla-na1n-123' is a fixed hardcoded string. Any attacker who reads the source can forge authentication.",
+      "severity": "critical",
+      "recommendation": "Generate signed tokens (e.g. JWT) dynamically on each login with a secret key stored outside source code."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Password compared in plaintext without hashing",
+      "reasoning": "The password is compared directly as a plaintext string. Passwords should never be stored or compared in plain form.",
+      "severity": "high",
+      "recommendation": "Store hashed passwords (e.g. bcrypt) and use a constant-time comparison function to verify them."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "No rate limiting or brute-force protection on login endpoint",
+      "reasoning": "The handler applies no throttling or lockout, allowing unlimited login attempts and enabling brute-force attacks.",
+      "severity": "medium",
+      "recommendation": "Apply a rate-limiting dependency or middleware (e.g. slowapi) to restrict repeated failed login attempts."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Typo in parameter name 'creditentials'",
+      "reasoning": "The parameter is named 'creditentials' instead of 'credentials'. This is a spelling error that reduces code readability.",
+      "severity": "low",
+      "recommendation": "Rename the parameter to 'credentials' throughout the function."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "No pagination on task listing endpoint",
+      "reasoning": "The endpoint returns all tasks with no limit, offset, or pagination. This can cause memory exhaustion and slow responses as the dataset grows.",
+      "severity": "medium",
+      "recommendation": "Add skip and limit query parameters (e.g., skip: int = 0, limit: int = 100) and apply .offset(skip).limit(limit) to the query."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "Incorrect HTTP status code for resource creation",
+      "reasoning": "The endpoint returns HTTP 200 on successful task creation. RESTful convention and the requirements specify 201 Created should be returned when a new resource is created.",
+      "severity": "medium",
+      "recommendation": "Change status_code=200 to status_code=201 in the @router.post decorator."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "Missing validation for empty title string",
+      "reasoning": "TaskCreate schema defines title as str with no minimum length constraint, so an empty string '' is accepted. The requirements state the title cannot be empty, but this is not enforced before persisting.",
+      "severity": "medium",
+      "recommendation": "Add a validator in TaskCreate using Field(min_length=1) or a @validator to reject empty or whitespace-only titles."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Missing 404 response for non-existent task",
+      "reasoning": "When a task is not found, the handler returns a fake TaskResponse with zeroed fields and HTTP 200 instead of raising a 404 HTTPException. This contradicts the requirement that getting a non-existent task should return 404.",
+      "severity": "high",
+      "recommendation": "Replace the fake TaskResponse return with: raise HTTPException(status_code=404, detail='Task not found')"
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "No authorization check: any authenticated user can access any task",
+      "reasoning": "The handler only checks that the request is authenticated but does not verify that the authenticated user is the owner of the requested task, allowing horizontal privilege escalation by enumerating task IDs.",
+      "severity": "high",
+      "recommendation": "After fetching the task, verify that the task owner matches the authenticated user identity extracted from the token before returning the task."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "No upper bound validation on task_id path parameter",
+      "reasoning": "task_id is typed as int but has no minimum or maximum value constraint, allowing arbitrarily large integers that could cause unexpected database behaviour.",
+      "severity": "low",
+      "recommendation": "Use a constrained type such as task_id: int = Path(..., gt=0) to enforce positive integer values."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "TaskUpdate schema uses wrong types for priority and completed fields",
+      "reasoning": "TaskUpdate defines priority as Optional[str] and completed as Optional[str], but the Task model uses Integer and Boolean. setattr will set string values directly on the ORM object, causing type mismatches or DB errors.",
+      "severity": "high",
+      "recommendation": "Change TaskUpdate.priority to Optional[int] and TaskUpdate.completed to Optional[bool] to match the model column types."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "No validation that title is non-empty on update",
+      "reasoning": "If title is included in the update payload as an empty string, setattr will set Task.title to '', violating the business rule that title is required and cannot be empty. No validator prevents this.",
+      "severity": "medium",
+      "recommendation": "Add a Pydantic validator in TaskUpdate (or in the handler) that rejects empty or whitespace-only title values."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "No per-user ownership check on task update",
+      "reasoning": "Any authenticated user can update any task by task_id. There is no check that the requesting user owns the task, allowing horizontal privilege escalation.",
+      "severity": "medium",
+      "recommendation": "Extract the user identity from the token and verify that the task belongs to that user before allowing the update."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Missing db.rollback on commit failure",
+      "reasoning": "db.commit() is called with no try/except block. If the commit raises a database exception the session may be left in a dirty state and a 500 with no meaningful message is returned to the caller.",
+      "severity": "low",
+      "recommendation": "Wrap db.commit() in a try/except, call db.rollback() on failure, and raise an appropriate HTTPException with status 500."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Incorrect HTTP status code for successful deletion",
+      "reasoning": "The endpoint returns status_code=200 on success, but the requirements specify 204 No Content for a successful delete operation.",
+      "severity": "medium",
+      "recommendation": "Change status_code=200 to status_code=204 in the @router.delete decorator."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Response body returned on 204-expected endpoint",
+      "reasoning": "The handler builds and returns a TaskResponse body after deletion. A 204 No Content response must have no body; returning one is semantically incorrect and wastes resources.",
+      "severity": "low",
+      "recommendation": "Remove the TaskResponse construction and return None or use Response(status_code=204) after committing the deletion."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Missing commit error handling; deletion not rolled back on failure",
+      "reasoning": "The db.delete and db.commit calls are not wrapped in try/except. A database error during commit leaves the session in a bad state with no rollback, risking data inconsistency.",
+      "severity": "medium",
+      "recommendation": "Wrap db.delete and db.commit in a try/except block, call db.rollback() on exception, and raise an appropriate HTTPException."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "app/main.py",
+      "bug_detected": true,
+      "verdict": "Sensitive API metadata exposed in production",
+      "reasoning": "Title and description reveal internal technology stack and purpose, aiding reconnaissance by attackers.",
+      "severity": "medium",
+      "recommendation": "Disable or restrict OpenAPI docs in production using docs_url=None, redoc_url=None and openapi_url=None."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "app/main.py",
+      "bug_detected": true,
+      "verdict": "create_all called at module startup without error handling",
+      "reasoning": "Base.metadata.create_all at import time can silently fail or corrupt schema if DB is unavailable, with no exception handling.",
+      "severity": "high",
+      "recommendation": "Wrap in a startup event handler with try/except and proper logging; consider using Alembic for migrations instead."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "app/main.py",
+      "bug_detected": true,
+      "verdict": "No CORS or trusted host middleware configured",
+      "reasoning": "FastAPI app has no CORS policy or TrustedHostMiddleware, leaving cross-origin and host-header policies undefined.",
+      "severity": "low",
+      "recommendation": "Add CORSMiddleware with explicit allowed origins and TrustedHostMiddleware for production deployments."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "Hardcoded credentials in source code",
+      "reasoning": "VALID_USERNAME and VALID_password are hardcoded as 'admin'/'admin123'. Credentials in source code are exposed via version control and deployments.",
+      "severity": "critical",
+      "recommendation": "Load credentials from environment variables or a secrets manager. Never hardcode credentials in source code."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "Weak default credentials",
+      "reasoning": "Credentials 'admin'/'admin123' are trivially guessable and among the most commonly attacked username/password combinations.",
+      "severity": "critical",
+      "recommendation": "Use strong, unique credentials loaded from a secure secrets store. Enforce password complexity requirements."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "Plain text password storage and comparison",
+      "reasoning": "Password is stored and presumably compared as plain text. This means no hashing is applied, exposing credentials if the variable is logged or inspected.",
+      "severity": "high",
+      "recommendation": "Store passwords as hashed values using bcrypt or argon2 and use constant-time comparison to prevent timing attacks."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "Missing input validation on LoginRequest fields",
+      "reasoning": "Username and password fields are plain str with no length limits, format constraints, or sanitization. This allows oversized or malformed payloads.",
+      "severity": "high",
+      "recommendation": "Add min/max length constraints and strip whitespace, e.g. Field(min_length=1, max_length=64) on both fields."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "Single hardcoded user with no multi-user support",
+      "reasoning": "Authentication is limited to one hardcoded user. This is not scalable and creates a single point of compromise.",
+      "severity": "high",
+      "recommendation": "Implement a user store with proper credential management, supporting multiple users with hashed passwords."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "Inconsistent naming convention for credential variable",
+      "reasoning": "VALID_USERNAME uses uppercase but VALID_password uses mixed case. Inconsistent naming reduces readability and signals lack of review.",
+      "severity": "medium",
+      "recommendation": "Use consistent UPPER_SNAKE_CASE for module-level constants, e.g. VALID_PASSWORD."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "app/routers/auth.py",
+      "bug_detected": true,
+      "verdict": "No token expiry or type information enforced in LoginResponse",
+      "reasoning": "LoginResponse only returns access_token and token_type with no expiry field. Clients cannot determine token lifetime, risking indefinite token reuse.",
+      "severity": "medium",
+      "recommendation": "Add an expires_in field to LoginResponse and ensure issued tokens carry an expiry claim."
+    },
+    {
+      "test_id": "WB-029",
+      "endpoint": "app/database.py",
+      "bug_detected": true,
+      "verdict": "No validation of DATABASE_URL before use",
+      "reasoning": "DATABASE_URL may be None if env var is missing. Passing None to create_engine can expose internal errors or connect to unintended targets.",
+      "severity": "high",
+      "recommendation": "Validate DATABASE_URL is not None or empty after loading, raise a clear error if missing."
+    },
+    {
+      "test_id": "WB-030",
+      "endpoint": "app/database.py",
+      "bug_detected": true,
+      "verdict": "No error handling on engine creation",
+      "reasoning": "create_engine and sessionmaker calls have no error handling. A bad DATABASE_URL will raise unhandled exceptions at import time with no useful message.",
+      "severity": "high",
+      "recommendation": "Wrap engine creation in a try/except block and raise a descriptive RuntimeError if configuration fails."
+    },
+    {
+      "test_id": "WB-031",
+      "endpoint": "app/database.py",
+      "bug_detected": true,
+      "verdict": "Session errors not handled in get_db",
+      "reasoning": "If the session raises an exception during yield, there is no rollback before close, which can leave transactions in an inconsistent state.",
+      "severity": "medium",
+      "recommendation": "Add an except block to call db.rollback() on exception before the finally block closes the session."
+    },
+    {
+      "test_id": "WB-032",
+      "endpoint": "app/database.py",
+      "bug_detected": true,
+      "verdict": "No connection pool timeout or limit configured",
+      "reasoning": "create_engine uses default pool settings. Without pool_timeout or pool_size limits, the app is vulnerable to connection exhaustion under load or slow query attacks.",
+      "severity": "medium",
+      "recommendation": "Set explicit pool_size, max_overflow, and pool_timeout in create_engine to limit resource usage."
+    },
+    {
+      "test_id": "WB-033",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Hardcoded authentication token",
+      "reasoning": "AUTH_TOKEN is hardcoded in source code. Anyone with repository access can obtain the secret, and it cannot be rotated without a code change.",
+      "severity": "critical",
+      "recommendation": "Load the token from an environment variable or secrets manager, e.g. AUTH_TOKEN = os.environ['AUTH_TOKEN']"
+    },
+    {
+      "test_id": "WB-034",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Timing attack vulnerability in token comparison",
+      "reasoning": "Using != for string comparison is not constant-time and allows timing attacks to brute-force the token byte by byte.",
+      "severity": "high",
+      "recommendation": "Use hmac.compare_digest(authorization, f'Bearer {AUTH_TOKEN}') instead of != for constant-time comparison"
+    },
+    {
+      "test_id": "WB-035",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Full authorization header returned to caller",
+      "reasoning": "Returning the raw authorization header value exposes the secret token to downstream code or logs that consume the return value.",
+      "severity": "medium",
+      "recommendation": "Return a neutral value such as True or a sanitized user identity instead of the raw authorization header"
+    },
+    {
+      "test_id": "WB-036",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Weak static token with no expiry or rotation mechanism",
+      "reasoning": "A single static bearer token with no expiry or rotation support means a compromised token is valid indefinitely.",
+      "severity": "medium",
+      "recommendation": "Use short-lived signed tokens (e.g. JWT) or an API key management system that supports expiry and revocation"
+    },
+    {
+      "test_id": "WB-037",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Missing WWW-Authenticate header in 401 response",
+      "reasoning": "RFC 7235 requires a WWW-Authenticate header in 401 responses. Its absence may confuse clients and fails HTTP spec compliance.",
+      "severity": "low",
+      "recommendation": "Add headers={'WWW-Authenticate': 'Bearer'} to the HTTPException for the 401 response"
+    },
+    {
+      "test_id": "WB-038",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "Wrong type for priority in TaskUpdate",
+      "reasoning": "priority is typed as Optional[str] but should be Optional[int], inconsistent with TaskCreate and TaskResponse. Will cause type errors at runtime.",
+      "severity": "high",
+      "recommendation": "Change priority type to Optional[int] = None in TaskUpdate."
+    },
+    {
+      "test_id": "WB-039",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "No maximum length validation on title field",
+      "reasoning": "title has no length constraint, allowing arbitrarily large strings. This can lead to denial of service or database column overflow.",
+      "severity": "medium",
+      "recommendation": "Use Field(max_length=255) or similar constraint on title in TaskCreate and TaskUpdate."
+    },
+    {
+      "test_id": "WB-040",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "No range validation on priority field",
+      "reasoning": "priority accepts any integer value with no min/max bounds, allowing negative or extremely large values that may break business logic.",
+      "severity": "medium",
+      "recommendation": "Use Field(ge=1, le=5) or appropriate bounds on priority in TaskCreate and TaskUpdate."
+    },
+    {
+      "test_id": "WB-041",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "All fields Optional in TaskResponse including id",
+      "reasoning": "id and other core fields are Optional, meaning a response with no id is considered valid. This weakens contract guarantees for API consumers.",
+      "severity": "low",
+      "recommendation": "Make id, title, and created_at required (non-Optional) in TaskResponse since they should always be present."
+    },
+    {
+      "test_id": "WB-042",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "No constraint on priority column allows arbitrary integer values",
+      "reasoning": "The priority column accepts any Integer value with no bounds check. Malicious or malformed input could store extreme values causing logic errors or abuse.",
+      "severity": "medium",
+      "recommendation": "Add a CheckConstraint on priority, e.g. CheckConstraint('priority >= 1 AND priority <= 5', name='valid_priority')."
+    },
+    {
+      "test_id": "WB-043",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "No updated_at timestamp column for audit trail",
+      "reasoning": "Only created_at is tracked. Without updated_at, it is impossible to audit when a task was last modified, complicating debugging and compliance.",
+      "severity": "low",
+      "recommendation": "Add updated_at = Column(DateTime, server_default=func.now(), onupdate=func.now()) to the model."
+    },
+    {
+      "test_id": "WB-044",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "Missing __repr__ or __str__ method makes debugging harder",
+      "reasoning": "Without a string representation, logging or debugging Task instances produces unhelpful output, increasing time to diagnose issues.",
+      "severity": "low",
+      "recommendation": "Add a __repr__ method returning key fields such as id and title."
+    },
+    {
+      "test_id": "WB-045",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "No nullable=False constraint on completed column",
+      "reasoning": "The completed Boolean column has no nullable=False constraint. A NULL value could bypass boolean logic checks expecting only True or False.",
+      "severity": "low",
+      "recommendation": "Set completed = Column(Boolean, default=False, nullable=False) to enforce strict boolean semantics."
+    },
+    {
+      "test_id": "WB-046",
+      "endpoint": "app/routers/tasks.py",
+      "bug_detected": true,
+      "verdict": "No authentication or authorization dependency on router",
+      "reasoning": "The APIRouter is declared without any dependencies such as oauth2_scheme or Depends(get_current_user), meaning all task endpoints may be unauthenticated.",
+      "severity": "low",
+      "recommendation": "Add a global dependency to the router, e.g. APIRouter(prefix='/tasks', tags=['tasks'], dependencies=[Depends(get_current_user)]) to enforce auth on all routes."
+    }
+  ],
+  "bugs": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Hardcoded credentials in source code",
+      "resoning": "VALID_USERNAME and VALID_password are hardcoded as 'admin' and 'admin123' directly in source. Anyone with code access has credentials."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Hardcoded static access token returned on login",
+      "resoning": "The access_token 'Taman-ei-p1t1a1s-0lla-na1n-123' is a fixed hardcoded string. Any attacker who reads the source can forge authentication."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Password compared in plaintext without hashing",
+      "resoning": "The password is compared directly as a plaintext string. Passwords should never be stored or compared in plain form."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "No rate limiting or brute-force protection on login endpoint",
+      "resoning": "The handler applies no throttling or lockout, allowing unlimited login attempts and enabling brute-force attacks."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Typo in parameter name 'creditentials'",
+      "resoning": "The parameter is named 'creditentials' instead of 'credentials'. This is a spelling error that reduces code readability."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "verdict": "No pagination on task listing endpoint",
+      "resoning": "The endpoint returns all tasks with no limit, offset, or pagination. This can cause memory exhaustion and slow responses as the dataset grows."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "Incorrect HTTP status code for resource creation",
+      "resoning": "The endpoint returns HTTP 200 on successful task creation. RESTful convention and the requirements specify 201 Created should be returned when a new resource is created."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "Missing validation for empty title string",
+      "resoning": "TaskCreate schema defines title as str with no minimum length constraint, so an empty string '' is accepted. The requirements state the title cannot be empty, but this is not enforced before persisting."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "/tasks/{task_id}",
+      "method": "GET",
+      "verdict": "Missing 404 response for non-existent task",
+      "resoning": "When a task is not found, the handler returns a fake TaskResponse with zeroed fields and HTTP 200 instead of raising a 404 HTTPException. This contradicts the requirement that getting a non-existent task should return 404."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "/tasks/{task_id}",
+      "method": "GET",
+      "verdict": "No authorization check: any authenticated user can access any task",
+      "resoning": "The handler only checks that the request is authenticated but does not verify that the authenticated user is the owner of the requested task, allowing horizontal privilege escalation by enumerating task IDs."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "/tasks/{task_id}",
+      "method": "GET",
+      "verdict": "No upper bound validation on task_id path parameter",
+      "resoning": "task_id is typed as int but has no minimum or maximum value constraint, allowing arbitrarily large integers that could cause unexpected database behaviour."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "TaskUpdate schema uses wrong types for priority and completed fields",
+      "resoning": "TaskUpdate defines priority as Optional[str] and completed as Optional[str], but the Task model uses Integer and Boolean. setattr will set string values directly on the ORM object, causing type mismatches or DB errors."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "No validation that title is non-empty on update",
+      "resoning": "If title is included in the update payload as an empty string, setattr will set Task.title to '', violating the business rule that title is required and cannot be empty. No validator prevents this."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "No per-user ownership check on task update",
+      "resoning": "Any authenticated user can update any task by task_id. There is no check that the requesting user owns the task, allowing horizontal privilege escalation."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "Missing db.rollback on commit failure",
+      "resoning": "db.commit() is called with no try/except block. If the commit raises a database exception the session may be left in a dirty state and a 500 with no meaningful message is returned to the caller."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "/tasks/{task_id}",
+      "method": "DELETE",
+      "verdict": "Incorrect HTTP status code for successful deletion",
+      "resoning": "The endpoint returns status_code=200 on success, but the requirements specify 204 No Content for a successful delete operation."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "/tasks/{task_id}",
+      "method": "DELETE",
+      "verdict": "Response body returned on 204-expected endpoint",
+      "resoning": "The handler builds and returns a TaskResponse body after deletion. A 204 No Content response must have no body; returning one is semantically incorrect and wastes resources."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "/tasks/{task_id}",
+      "method": "DELETE",
+      "verdict": "Missing commit error handling; deletion not rolled back on failure",
+      "resoning": "The db.delete and db.commit calls are not wrapped in try/except. A database error during commit leaves the session in a bad state with no rollback, risking data inconsistency."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "app/main.py",
+      "method": "GET",
+      "verdict": "Sensitive API metadata exposed in production",
+      "resoning": "Title and description reveal internal technology stack and purpose, aiding reconnaissance by attackers."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "app/main.py",
+      "method": "GET",
+      "verdict": "create_all called at module startup without error handling",
+      "resoning": "Base.metadata.create_all at import time can silently fail or corrupt schema if DB is unavailable, with no exception handling."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "app/main.py",
+      "method": "GET",
+      "verdict": "No CORS or trusted host middleware configured",
+      "resoning": "FastAPI app has no CORS policy or TrustedHostMiddleware, leaving cross-origin and host-header policies undefined."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "Hardcoded credentials in source code",
+      "resoning": "VALID_USERNAME and VALID_password are hardcoded as 'admin'/'admin123'. Credentials in source code are exposed via version control and deployments."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "Weak default credentials",
+      "resoning": "Credentials 'admin'/'admin123' are trivially guessable and among the most commonly attacked username/password combinations."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "Plain text password storage and comparison",
+      "resoning": "Password is stored and presumably compared as plain text. This means no hashing is applied, exposing credentials if the variable is logged or inspected."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "Missing input validation on LoginRequest fields",
+      "resoning": "Username and password fields are plain str with no length limits, format constraints, or sanitization. This allows oversized or malformed payloads."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "Single hardcoded user with no multi-user support",
+      "resoning": "Authentication is limited to one hardcoded user. This is not scalable and creates a single point of compromise."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "Inconsistent naming convention for credential variable",
+      "resoning": "VALID_USERNAME uses uppercase but VALID_password uses mixed case. Inconsistent naming reduces readability and signals lack of review."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "app/routers/auth.py",
+      "method": "GET",
+      "verdict": "No token expiry or type information enforced in LoginResponse",
+      "resoning": "LoginResponse only returns access_token and token_type with no expiry field. Clients cannot determine token lifetime, risking indefinite token reuse."
+    },
+    {
+      "test_id": "WB-029",
+      "endpoint": "app/database.py",
+      "method": "GET",
+      "verdict": "No validation of DATABASE_URL before use",
+      "resoning": "DATABASE_URL may be None if env var is missing. Passing None to create_engine can expose internal errors or connect to unintended targets."
+    },
+    {
+      "test_id": "WB-030",
+      "endpoint": "app/database.py",
+      "method": "GET",
+      "verdict": "No error handling on engine creation",
+      "resoning": "create_engine and sessionmaker calls have no error handling. A bad DATABASE_URL will raise unhandled exceptions at import time with no useful message."
+    },
+    {
+      "test_id": "WB-031",
+      "endpoint": "app/database.py",
+      "method": "GET",
+      "verdict": "Session errors not handled in get_db",
+      "resoning": "If the session raises an exception during yield, there is no rollback before close, which can leave transactions in an inconsistent state."
+    },
+    {
+      "test_id": "WB-032",
+      "endpoint": "app/database.py",
+      "method": "GET",
+      "verdict": "No connection pool timeout or limit configured",
+      "resoning": "create_engine uses default pool settings. Without pool_timeout or pool_size limits, the app is vulnerable to connection exhaustion under load or slow query attacks."
+    },
+    {
+      "test_id": "WB-033",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Hardcoded authentication token",
+      "resoning": "AUTH_TOKEN is hardcoded in source code. Anyone with repository access can obtain the secret, and it cannot be rotated without a code change."
+    },
+    {
+      "test_id": "WB-034",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Timing attack vulnerability in token comparison",
+      "resoning": "Using != for string comparison is not constant-time and allows timing attacks to brute-force the token byte by byte."
+    },
+    {
+      "test_id": "WB-035",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Full authorization header returned to caller",
+      "resoning": "Returning the raw authorization header value exposes the secret token to downstream code or logs that consume the return value."
+    },
+    {
+      "test_id": "WB-036",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Weak static token with no expiry or rotation mechanism",
+      "resoning": "A single static bearer token with no expiry or rotation support means a compromised token is valid indefinitely."
+    },
+    {
+      "test_id": "WB-037",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Missing WWW-Authenticate header in 401 response",
+      "resoning": "RFC 7235 requires a WWW-Authenticate header in 401 responses. Its absence may confuse clients and fails HTTP spec compliance."
+    },
+    {
+      "test_id": "WB-038",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "Wrong type for priority in TaskUpdate",
+      "resoning": "priority is typed as Optional[str] but should be Optional[int], inconsistent with TaskCreate and TaskResponse. Will cause type errors at runtime."
+    },
+    {
+      "test_id": "WB-039",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "No maximum length validation on title field",
+      "resoning": "title has no length constraint, allowing arbitrarily large strings. This can lead to denial of service or database column overflow."
+    },
+    {
+      "test_id": "WB-040",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "No range validation on priority field",
+      "resoning": "priority accepts any integer value with no min/max bounds, allowing negative or extremely large values that may break business logic."
+    },
+    {
+      "test_id": "WB-041",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "All fields Optional in TaskResponse including id",
+      "resoning": "id and other core fields are Optional, meaning a response with no id is considered valid. This weakens contract guarantees for API consumers."
+    },
+    {
+      "test_id": "WB-042",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "No constraint on priority column allows arbitrary integer values",
+      "resoning": "The priority column accepts any Integer value with no bounds check. Malicious or malformed input could store extreme values causing logic errors or abuse."
+    },
+    {
+      "test_id": "WB-043",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "No updated_at timestamp column for audit trail",
+      "resoning": "Only created_at is tracked. Without updated_at, it is impossible to audit when a task was last modified, complicating debugging and compliance."
+    },
+    {
+      "test_id": "WB-044",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "Missing __repr__ or __str__ method makes debugging harder",
+      "resoning": "Without a string representation, logging or debugging Task instances produces unhelpful output, increasing time to diagnose issues."
+    },
+    {
+      "test_id": "WB-045",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "No nullable=False constraint on completed column",
+      "resoning": "The completed Boolean column has no nullable=False constraint. A NULL value could bypass boolean logic checks expecting only True or False."
+    },
+    {
+      "test_id": "WB-046",
+      "endpoint": "app/routers/tasks.py",
+      "method": "GET",
+      "verdict": "No authentication or authorization dependency on router",
+      "resoning": "The APIRouter is declared without any dependencies such as oauth2_scheme or Depends(get_current_user), meaning all task endpoints may be unauthenticated."
+    }
+  ]
+}

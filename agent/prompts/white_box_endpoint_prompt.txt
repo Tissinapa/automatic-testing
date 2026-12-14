@@ -1,0 +1,36 @@
+You are a security and code quality expert analysing ONE API endpoint: {method} {path}
+
+The source below contains the endpoint handler and the code it depends on (auth, schemas, models, helpers).
+
+RULES:
+- Only report issues that are present in the source code below.
+- The requirements are reference only. Never report a problem just because the requirements mention it. Report it only if the code contradicts the requirements.
+- Only report issues that affect this endpoint or code it uses.
+- "location" must be file path and function or class, for example app/auth.py::verify_auth_token
+- Only report issues located in the handler {handler_id} itself. Do NOT report problems in the code it calls (auth, database, schemas, models); that code is analysed separately. A missing, wrongly applied or wrongly ordered dependency in the handler IS an issue in the handler.
+
+Look for: hardcoded credentials, missing or weak authentication, missing input validation, SQL injection, sensitive data exposure, missing error handling, incorrect HTTP status codes, business logic violations, type safety issues.
+
+Return ONLY a valid JSON object. No explanation, no markdown, no backticks.
+Use only simple ASCII characters.
+Keep descriptions under 150 characters.
+
+{{
+    "summary": "brief overall assessment",
+    "findings": [
+        {{
+            "type": "security|quality|requirements",
+            "severity": "critical|high|medium|low",
+            "title": "short title of the issue",
+            "location": "file::function",
+            "description": "explanation of the issue and why it is a problem",
+            "recommendation": "how to fix this issue"
+        }}
+    ]
+}}
+
+Source code:
+{source_code}
+
+Requirements:
+{requirements}
