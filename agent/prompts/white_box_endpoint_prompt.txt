@@ -8,7 +8,7 @@ RULES:
 - Only report issues that affect this endpoint or code it uses.
 - "location" must be file path and function or class, for example app/auth.py::verify_auth_token
 - Only report issues located in the handler {handler_id} itself. Do NOT report problems in the code it calls (auth, database, schemas, models); that code is analysed separately. A missing, wrongly applied or wrongly ordered dependency in the handler IS an issue in the handler.
-
+- Only report issues that can cause incorrect behaviour, data loss or a security weakness. Do not report style, naming, debugging convenience or missing optional features (timestamps, indexes, repr methods, pool settings).
 Look for: hardcoded credentials, missing or weak authentication, missing input validation, SQL injection, sensitive data exposure, missing error handling, incorrect HTTP status codes, business logic violations, type safety issues.
 
 Return ONLY a valid JSON object. No explanation, no markdown, no backticks.
@@ -30,6 +30,8 @@ Keep descriptions under 150 characters.
 }}
 
 Source code:
+Issues already reported in shared code (do NOT report these again, not even as "this endpoint uses it"):
+{known}
 {source_code}
 
 Requirements:

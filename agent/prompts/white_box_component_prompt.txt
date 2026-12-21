@@ -4,6 +4,7 @@ RULES:
 - Only report issues that are present in the source code below.
 
 - "location" must be file path and function or class, for example app/auth.py::verify_auth_token
+- Only report issues that can cause incorrect behaviour, data loss or a security weakness. Do not report style, naming, debugging convenience or missing optional features (timestamps, indexes, repr methods, pool settings).
 
 Look for: hardcoded credentials or secrets, weak authentication, missing input validation in schemas, sensitive data exposure, missing error handling, type safety issues, resource handling problems.
 

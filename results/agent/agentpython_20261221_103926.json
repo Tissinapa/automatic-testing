@@ -1,0 +1,473 @@
+{
+  "meta": {
+    "target": "python",
+    "mode": "white",
+    "timestamp": "2026-12-21T10:39:26.077736",
+    "base_url": "http://localhost:8000",
+    "spec_url": "http://localhost:8000/openapi.json",
+    "iterations": 1,
+    "token_usage": 16245,
+    "termination_reason": null
+  },
+  "summary": {
+    "test_cases_generated": 0,
+    "tests_executed": 0,
+    "bugs_detected": 28,
+    "false_positives": 0,
+    "endpoints_covered": 0
+  },
+  "test_cases": [],
+  "results": [],
+  "evaluations": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "app/database.py",
+      "bug_detected": true,
+      "verdict": "DATABASE_URL can be None causing silent crash",
+      "reasoning": "os.getenv returns None if DATABASE_URL is not set. Passing None to create_engine raises an unclear error or creates a broken engine used across all requests.",
+      "severity": "critical",
+      "recommendation": "Validate DATABASE_URL immediately: if not DATABASE_URL: raise ValueError('DATABASE_URL environment variable is not set')"
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "app/database.py",
+      "bug_detected": true,
+      "verdict": "Missing rollback on exception in get_db",
+      "reasoning": "If an exception occurs during a request, the session is closed but not rolled back, potentially leaving an uncommitted or broken transaction state on the connection.",
+      "severity": "medium",
+      "recommendation": "Add an except block to call db.rollback() before closing, or use a try/except/finally pattern to ensure rollback on error."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Hardcoded authentication secret in source code",
+      "reasoning": "AUTH_TOKEN is hardcoded as a plain string literal in source. Anyone with repo access obtains the secret, and it cannot be rotated without a code change.",
+      "severity": "critical",
+      "recommendation": "Load the token from an environment variable or secrets manager, e.g. AUTH_TOKEN = os.environ['AUTH_TOKEN']"
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Timing-attack vulnerability in token comparison",
+      "reasoning": "Using != for string comparison is not constant-time. An attacker can exploit timing differences to brute-force or guess the token byte by byte.",
+      "severity": "high",
+      "recommendation": "Use hmac.compare_digest(authorization, f'Bearer {AUTH_TOKEN}') instead of != for constant-time comparison."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "app/auth.py",
+      "bug_detected": true,
+      "verdict": "Full authorization header value returned to caller",
+      "reasoning": "The function returns the raw authorization header containing the secret token. If the caller logs or forwards this value, the token is exposed.",
+      "severity": "medium",
+      "recommendation": "Return a neutral truthy value (e.g. True) or an identity object instead of the raw header value."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "TaskUpdate priority and completed fields have wrong types",
+      "reasoning": "priority is typed as Optional[str] but should be int, and completed is typed as Optional[str] but should be bool. Passing string values to DB columns expecting int/bool can cause runtime errors or silent data corruption.",
+      "severity": "high",
+      "recommendation": "Change priority to Optional[int] and completed to Optional[bool] to match the actual data model."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "No validation on priority range allows arbitrary integer values",
+      "reasoning": "priority accepts any integer with no bounds check. Negative values or very large numbers can be stored, leading to incorrect business logic or display issues.",
+      "severity": "medium",
+      "recommendation": "Use Pydantic Field with ge and le constraints, e.g. priority: int = Field(default=1, ge=1, le=5)."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "No maximum length constraint on title or description fields",
+      "reasoning": "title and description accept unbounded strings. Extremely large inputs can cause excessive memory use, slow queries, or exceed database column limits causing errors.",
+      "severity": "medium",
+      "recommendation": "Add Field(max_length=...) constraints to title and description in both TaskCreate and TaskUpdate."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "TaskCreate title allows empty string",
+      "reasoning": "title is required but has no min_length constraint, so an empty string passes validation and can be stored as a task title.",
+      "severity": "low",
+      "recommendation": "Add Field(min_length=1) to title to reject blank titles."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "app/schemas/task.py",
+      "bug_detected": true,
+      "verdict": "All TaskResponse fields are Optional allowing incomplete responses",
+      "reasoning": "Every field including id and title is Optional with None default. A partially constructed or failed ORM object can serialize with all None fields, masking data retrieval errors.",
+      "severity": "low",
+      "recommendation": "Make id, title, and other mandatory fields non-optional in TaskResponse to enforce response completeness."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "No validation constraints on priority column",
+      "reasoning": "The priority field is an unbounded Integer with no CheckConstraint. Any integer value is accepted, allowing nonsensical values like -999 or 999999.",
+      "severity": "medium",
+      "recommendation": "Add a CheckConstraint to enforce an allowed range, e.g. CheckConstraint('priority >= 1 AND priority <= 5', name='valid_priority')."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "Mutable server_default via func.now() evaluated at class definition",
+      "reasoning": "Using server_default=func.now() is correct for SQL-side defaults, but if the intent is a Python-side default, func.now() is shared across all instances and could behave unexpectedly across sessions.",
+      "severity": "low",
+      "recommendation": "If a Python-side timestamp is needed use default=datetime.utcnow; if server-side is intended, server_default=func.now() is correct but should be clearly intentional."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "app/models/task.py",
+      "bug_detected": true,
+      "verdict": "No upper-bound or sanitization noted for title and description",
+      "reasoning": "String lengths are defined (255, 1000) at DB level but if the API layer does not enforce these limits before hitting the DB, truncation or DB errors can occur depending on the backend.",
+      "severity": "low",
+      "recommendation": "Ensure Pydantic or equivalent input schemas enforce max_length matching these column sizes to prevent unexpected DB errors or silent truncation."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Hardcoded credentials in handler module",
+      "reasoning": "VALID_USERNAME and VALID_password are hardcoded plaintext strings in source. Anyone with code access obtains valid credentials.",
+      "severity": "critical",
+      "recommendation": "Load credentials from environment variables or a secrets manager; store password as a salted hash and use constant-time comparison."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Hardcoded static access token returned to every caller",
+      "reasoning": "The access_token value is a fixed literal string. Every successful login receives the same token, making revocation and per-user auditing impossible and leaking the token value in source.",
+      "severity": "critical",
+      "recommendation": "Generate a signed, time-limited JWT or opaque token per session using a secret loaded from the environment."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Plain-text password comparison with == operator",
+      "reasoning": "Using == for password comparison is vulnerable to timing attacks, allowing an attacker to determine partial credential matches via response time differences.",
+      "severity": "high",
+      "recommendation": "Use hmac.compare_digest for credential comparison and store passwords as hashes verified with a constant-time function such as bcrypt."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "No dependency injection for database or auth layer",
+      "reasoning": "The handler performs credential validation inline with no abstraction. This tightly couples auth logic to the route and prevents testing or future credential-store migration.",
+      "severity": "medium",
+      "recommendation": "Delegate credential validation to a dedicated auth service or dependency so the handler only orchestrates the response."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "No filtering, pagination or limit on task query",
+      "reasoning": "db.query(Task).all() fetches every row in the table with no limit. A large table will cause excessive memory use and slow responses.",
+      "severity": "medium",
+      "recommendation": "Add pagination parameters (skip/limit) with a reasonable default and maximum cap, e.g. query.offset(skip).limit(limit)."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "Wrong HTTP status code for task creation",
+      "reasoning": "The endpoint returns HTTP 200 on success but requirements specify 201 Created for successful task creation.",
+      "severity": "medium",
+      "recommendation": "Change status_code=200 to status_code=201 in the @router.post decorator."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "No exception handling around database operations",
+      "reasoning": "db.add, db.commit, and db.refresh can raise exceptions (e.g. IntegrityError, OperationalError) with no try/except, causing unhandled 500 errors and leaving the session in a bad state.",
+      "severity": "medium",
+      "recommendation": "Wrap database operations in a try/except block, catch DB exceptions, and return an appropriate HTTP error response."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Missing 404 response for non-existent task",
+      "reasoning": "When a task is not found, the handler returns a fabricated TaskResponse with id=0 and HTTP 200 instead of raising HTTPException with status 404, violating the requirement that a missing task returns 404.",
+      "severity": "high",
+      "recommendation": "Replace the fake TaskResponse return with: raise HTTPException(status_code=404, detail='Task not found')"
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Sensitive placeholder data returned on missing task",
+      "reasoning": "Returning a fake task object with id=0 and empty fields on a not-found case leaks response structure and misleads callers, potentially hiding access control gaps for invalid IDs.",
+      "severity": "medium",
+      "recommendation": "Raise a proper 404 HTTPException instead of constructing and returning a fake TaskResponse object."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "No exception handling around db.commit()",
+      "reasoning": "If db.commit() raises (e.g. DB constraint violation), the exception propagates unhandled, leaving the session in a dirty state and returning a 500 with no rollback.",
+      "severity": "high",
+      "recommendation": "Wrap db.commit() and db.refresh() in a try/except, roll back on failure, and raise an appropriate HTTPException."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "String values for priority and completed written directly to ORM model",
+      "reasoning": "TaskUpdate declares priority and completed as Optional[str]. setattr applies these raw string values to the Task model columns typed Integer and Boolean, bypassing type safety and potentially corrupting data or causing runtime errors.",
+      "severity": "high",
+      "recommendation": "Fix TaskUpdate field types to int and bool, or validate/cast values before calling setattr."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "PUT returns 200 instead of a semantically correct status code for no-op empty update",
+      "reasoning": "When task_update contains no fields (all unset), the handler commits nothing but still returns 200 with the unchanged task, which may mislead callers into thinking an update occurred.",
+      "severity": "medium",
+      "recommendation": "Check if task_update.model_dump(exclude_unset=True) is empty and return 400 or at minimum document the behaviour."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "DELETE returns 200 instead of required 204",
+      "reasoning": "The endpoint uses status_code=200 but requirements specify 204 for successful deletion.",
+      "severity": "medium",
+      "recommendation": "Change status_code=200 to status_code=204 in the @router.delete decorator."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Task deleted before response is committed, no rollback on commit failure",
+      "reasoning": "If db.commit() raises an exception after db.delete(task), the task is lost from the session but the error is unhandled, potentially leaving the client with no response and unclear state.",
+      "severity": "medium",
+      "recommendation": "Wrap db.delete and db.commit in a try/except block and raise an appropriate HTTPException on failure."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "/tasks/{task_id}",
+      "bug_detected": true,
+      "verdict": "Deleted task data returned in response body",
+      "reasoning": "The handler returns the full task object after deletion. For a 204 response no body should be returned, and returning deleted data may expose sensitive information unnecessarily.",
+      "severity": "medium",
+      "recommendation": "Return None or an empty Response with status 204 instead of the TaskResponse object."
+    }
+  ],
+  "bugs": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "app/database.py",
+      "method": "GET",
+      "verdict": "DATABASE_URL can be None causing silent crash",
+      "resoning": "os.getenv returns None if DATABASE_URL is not set. Passing None to create_engine raises an unclear error or creates a broken engine used across all requests."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "app/database.py",
+      "method": "GET",
+      "verdict": "Missing rollback on exception in get_db",
+      "resoning": "If an exception occurs during a request, the session is closed but not rolled back, potentially leaving an uncommitted or broken transaction state on the connection."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Hardcoded authentication secret in source code",
+      "resoning": "AUTH_TOKEN is hardcoded as a plain string literal in source. Anyone with repo access obtains the secret, and it cannot be rotated without a code change."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Timing-attack vulnerability in token comparison",
+      "resoning": "Using != for string comparison is not constant-time. An attacker can exploit timing differences to brute-force or guess the token byte by byte."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "app/auth.py",
+      "method": "GET",
+      "verdict": "Full authorization header value returned to caller",
+      "resoning": "The function returns the raw authorization header containing the secret token. If the caller logs or forwards this value, the token is exposed."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "TaskUpdate priority and completed fields have wrong types",
+      "resoning": "priority is typed as Optional[str] but should be int, and completed is typed as Optional[str] but should be bool. Passing string values to DB columns expecting int/bool can cause runtime errors or silent data corruption."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "No validation on priority range allows arbitrary integer values",
+      "resoning": "priority accepts any integer with no bounds check. Negative values or very large numbers can be stored, leading to incorrect business logic or display issues."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "No maximum length constraint on title or description fields",
+      "resoning": "title and description accept unbounded strings. Extremely large inputs can cause excessive memory use, slow queries, or exceed database column limits causing errors."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "TaskCreate title allows empty string",
+      "resoning": "title is required but has no min_length constraint, so an empty string passes validation and can be stored as a task title."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "app/schemas/task.py",
+      "method": "GET",
+      "verdict": "All TaskResponse fields are Optional allowing incomplete responses",
+      "resoning": "Every field including id and title is Optional with None default. A partially constructed or failed ORM object can serialize with all None fields, masking data retrieval errors."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "No validation constraints on priority column",
+      "resoning": "The priority field is an unbounded Integer with no CheckConstraint. Any integer value is accepted, allowing nonsensical values like -999 or 999999."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "Mutable server_default via func.now() evaluated at class definition",
+      "resoning": "Using server_default=func.now() is correct for SQL-side defaults, but if the intent is a Python-side default, func.now() is shared across all instances and could behave unexpectedly across sessions."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "app/models/task.py",
+      "method": "GET",
+      "verdict": "No upper-bound or sanitization noted for title and description",
+      "resoning": "String lengths are defined (255, 1000) at DB level but if the API layer does not enforce these limits before hitting the DB, truncation or DB errors can occur depending on the backend."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Hardcoded credentials in handler module",
+      "resoning": "VALID_USERNAME and VALID_password are hardcoded plaintext strings in source. Anyone with code access obtains valid credentials."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Hardcoded static access token returned to every caller",
+      "resoning": "The access_token value is a fixed literal string. Every successful login receives the same token, making revocation and per-user auditing impossible and leaking the token value in source."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Plain-text password comparison with == operator",
+      "resoning": "Using == for password comparison is vulnerable to timing attacks, allowing an attacker to determine partial credential matches via response time differences."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "No dependency injection for database or auth layer",
+      "resoning": "The handler performs credential validation inline with no abstraction. This tightly couples auth logic to the route and prevents testing or future credential-store migration."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "verdict": "No filtering, pagination or limit on task query",
+      "resoning": "db.query(Task).all() fetches every row in the table with no limit. A large table will cause excessive memory use and slow responses."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "Wrong HTTP status code for task creation",
+      "resoning": "The endpoint returns HTTP 200 on success but requirements specify 201 Created for successful task creation."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "No exception handling around database operations",
+      "resoning": "db.add, db.commit, and db.refresh can raise exceptions (e.g. IntegrityError, OperationalError) with no try/except, causing unhandled 500 errors and leaving the session in a bad state."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "/tasks/{task_id}",
+      "method": "GET",
+      "verdict": "Missing 404 response for non-existent task",
+      "resoning": "When a task is not found, the handler returns a fabricated TaskResponse with id=0 and HTTP 200 instead of raising HTTPException with status 404, violating the requirement that a missing task returns 404."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "/tasks/{task_id}",
+      "method": "GET",
+      "verdict": "Sensitive placeholder data returned on missing task",
+      "resoning": "Returning a fake task object with id=0 and empty fields on a not-found case leaks response structure and misleads callers, potentially hiding access control gaps for invalid IDs."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "No exception handling around db.commit()",
+      "resoning": "If db.commit() raises (e.g. DB constraint violation), the exception propagates unhandled, leaving the session in a dirty state and returning a 500 with no rollback."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "String values for priority and completed written directly to ORM model",
+      "resoning": "TaskUpdate declares priority and completed as Optional[str]. setattr applies these raw string values to the Task model columns typed Integer and Boolean, bypassing type safety and potentially corrupting data or causing runtime errors."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "/tasks/{task_id}",
+      "method": "PUT",
+      "verdict": "PUT returns 200 instead of a semantically correct status code for no-op empty update",
+      "resoning": "When task_update contains no fields (all unset), the handler commits nothing but still returns 200 with the unchanged task, which may mislead callers into thinking an update occurred."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "/tasks/{task_id}",
+      "method": "DELETE",
+      "verdict": "DELETE returns 200 instead of required 204",
+      "resoning": "The endpoint uses status_code=200 but requirements specify 204 for successful deletion."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "/tasks/{task_id}",
+      "method": "DELETE",
+      "verdict": "Task deleted before response is committed, no rollback on commit failure",
+      "resoning": "If db.commit() raises an exception after db.delete(task), the task is lost from the session but the error is unhandled, potentially leaving the client with no response and unclear state."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "/tasks/{task_id}",
+      "method": "DELETE",
+      "verdict": "Deleted task data returned in response body",
+      "resoning": "The handler returns the full task object after deletion. For a 204 response no body should be returned, and returning deleted data may expose sensitive information unnecessarily."
+    }
+  ]
+}

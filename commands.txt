@@ -69,6 +69,7 @@ uv run schemathesis run http://localhost:8080/v3/api-docs \
 -----AGENT--------
 
 FOR PYTHON 
+RUN WITH RAG
 python -m agent.run --target python --base-url http://localhost:8000 --spec-url http://localhost:8000/openapi.json --mode white --token-budget 150000 --repo A:\fastapi-target-thesis --requirements docs/requirements_python.md
 
 
@@ -91,6 +92,16 @@ FasApi full-stack template
 python -m agent.run --target python_os --base-url http://localhost --spec-url http://localhost/api/v1/openapi.json --mode black --requirements docs/requirements_python_os.md --token-budget 30000
 python -m agent.run --target python_os --base-url http://localhost --spec-url http://localhost/api/v1/openapi.json --mode white --requirements docs/requirements_python_os.md --source-code A:\full-stack-fastapi-template\backend\app\api\routes\users.py --token-budget 10000
 python -m agent.run --target python_os --base-url http://localhost --spec-url http://localhost/api/v1/openapi.json --mode hybrid --requirements docs/requirements_python_os.md --source-code A:\full-stack-fastapi-template\backend\app\api\routes\users.py --token-budget 40000
+
+
+
+
+RUN WITH RAG
+python -m agent.run --target python --base-url http://localhost:8000 --spec-url http://localhost:8000/openapi.json --mode white --token-budget 150000 --repo A:\fastapi-target-thesis --requirements docs/requirements_python.md
+
+
+
+
 ----------
 
 OS TESTING WITH SCHEMATHESIS
@@ -104,7 +115,7 @@ uv run schemathesis run http://localhost/api/v1/openapi.json --checks all --repo
 Test result skripts
 python -c "
 import json
-with open('results/agent/agentpython_os_20260903_130154.json') as f:
+with open('results/agent/agentpython_20261221_100927.json') as f:
     data = json.load(f)
 print('Summary:', data['summary'])
 print()
@@ -112,6 +123,11 @@ print('Bugs:')
 for b in data['bugs']:
     print(f\"  {b['method']} {b['endpoint']} — {b['verdict']}\")
 "
+
+RUN Benchmark
+python benchmarks\score.py results\agent\agentpython_20261221_103700.json
+
+python benchmarks\score.py results\agent\agentpython_20261221_103926.json
 
 Test result skripts
 python -c "

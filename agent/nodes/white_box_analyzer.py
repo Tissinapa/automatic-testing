@@ -24,10 +24,10 @@ def _get_context(repo_path: str) -> RepoContext:
     return _CTX[repo_path]
 
 
-def _build_endpoint_prompt(h: Handler, code: str, requirements: str | None) -> str:
+def _build_endpoint_prompt(h: Handler, code: str, requirements: str | None, known: str) -> str:
     return ENDPOINT_PROMPT_PATH.read_text().format(
         method=h.method, path=h.path, handler_id=h.chunk_id, source_code=code,
-        requirements=requirements or "No requirements provided.")
+        requirements=requirements or "No requirements provided.", known=known)
 
 
 def _load_findings(raw: str) -> list[dict]:
@@ -87,28 +87,21 @@ async def _analyze_repo(state: AgentState) -> AgentState:
     handler_files = {cid.split("::")[0] for cid in handler_ids}
     
 
-    # 1) per endpoint: findings in the handler itself
+        # 0) plan (free): which shared code does each endpoint use?
+    plan = []
     for h in ctx.handlers:
         if h.method not in _METHODS:
             continue
-        if tokens >= cfg.token_budget:
-            print("Token budget exhausted, remaining endpoints skipped")
-            break
         chunks = ctx.context_for(h)
-        print(f"White-box {h.method} {h.path}: {[c.id for c in chunks]}")
-        response = await llm.ainvoke(_build_endpoint_prompt(h, render(chunks), state.get("requirements")))
-        tokens += _count_tokens(response)
-        found += [(h.path, h.method, f) for f in _load_findings(response.content)]
+        plan.append((h, chunks))
         for c in chunks:
             if c.id not in handler_ids:
                 shared.setdefault(c.path, {})[c.id] = c
-    
+
+    # 1) component pass first: each shared file once (handler files are covered per endpoint)
     for path, by_id in shared.items():
         if path in handler_files:
-            continue            
-
-    # 2) component pass: each shared file once
-    for path, by_id in shared.items():
+            continue
         if tokens >= cfg.token_budget:
             print("Token budget exhausted, remaining shared files skipped")
             break
@@ -118,6 +111,19 @@ async def _analyze_repo(state: AgentState) -> AgentState:
         response = await llm.ainvoke(prompt)
         tokens += _count_tokens(response)
         found += [(path, "GET", f) for f in _load_findings(response.content)]
+
+    known = "\n".join(f"- {f.get('title')} ({f.get('location')})" for _, _, f in found) or "None"
+
+    # 2) per endpoint: findings in the handler itself
+    for h, chunks in plan:
+        if tokens >= cfg.token_budget:
+            print("Token budget exhausted, remaining endpoints skipped")
+            break
+        print(f"White-box {h.method} {h.path}: {[c.id for c in chunks]}")
+        response = await llm.ainvoke(
+            _build_endpoint_prompt(h, render(chunks), state.get("requirements"), known))
+        tokens += _count_tokens(response)
+        found += [(h.path, h.method, f) for f in _load_findings(response.content)]
 
     found = _dedupe(found)
     results = [_to_result(e, m, f, i) for i, (e, m, f) in enumerate(found)]
