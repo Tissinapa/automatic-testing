@@ -1,5 +1,6 @@
 import ast
 import os
+import textwrap
 from pathlib import Path
 
 from .types import CodeChunk, Handler
@@ -37,7 +38,19 @@ def _is_test(rel: str) -> bool:
     p = Path(rel)
     return "tests" in p.parts or p.name.startswith("test_") or p.name.endswith("_test.py")
 
-
+def _references(text: str) -> tuple[str, ...]:
+    """Names a chunk refers to: every loaded name (types, functions) and called attributes."""
+    try:
+        tree = ast.parse(textwrap.dedent(text))
+    except SyntaxError:
+        return ()
+    names = []
+    for n in ast.walk(tree):
+        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
+            names.append(n.id)
+        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
+            names.append(n.func.attr)
+    return tuple(dict.fromkeys(names))
 class PythonAdapter:
     language = "python"
 
@@ -63,10 +76,11 @@ class PythonAdapter:
         chunks: list[CodeChunk] = []
 
         def emit(qual: str, kind: str, start: int, end: int, text: str):
+            text = text[:6000]
             chunks.append(CodeChunk(
                 id=f"{rel}::{qual}", path=rel, language=self.language, name=qual,
-                kind=kind, start_line=start, end_line=end, text=text[:6000],
-                imports=imports, is_test=_is_test(rel),
+                kind=kind, start_line=start, end_line=end, text=text,
+                imports=imports, is_test=_is_test(rel), refs=_references(text),
             ))
 
         def seg(n) -> str:

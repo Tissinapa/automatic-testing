@@ -14,6 +14,7 @@ class CodeChunk:
     text: str
     imports: str = "" # file level imports, used as context later
     is_test: bool = False
+    refs: tuple[str, ...] = ()
     
 @dataclass(frozen=True)
 class Handler:
