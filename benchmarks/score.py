@@ -2,7 +2,9 @@ import json
 import sys
 from pathlib import Path
 
-spec = json.loads(Path(__file__).with_name("seeded_python.json").read_text(encoding="utf-8"))
+seed_file = Path(sys.argv[2]) if len(sys.argv) > 2 else Path(__file__).with_name("seeded_python.json")
+print(f"Seeds: {seed_file}\n")
+spec = json.loads(seed_file.read_text(encoding="utf-8"))
 bugs = json.loads(Path(sys.argv[1]).read_text(encoding="utf-8"))["bugs"]
 
 
@@ -12,8 +14,8 @@ def text(b: dict) -> str:
 
 def matches(seed: dict, b: dict) -> bool:
     where = f'{b["method"]} {b["endpoint"]}'
-    # endpoints must match exactly; file paths match by substring
-    if not any(w == where or (w.startswith("app/") and w in where) for w in seed["where"]):
+    # endpoints ("GET /tasks") must match exactly; file names match by substring
+    if not any(w == where or (not w.split(" ")[0].isupper() and w in where) for w in seed["where"]):
         return False
     t = text(b)
     if not all(k in t for k in seed.get("all", [])):

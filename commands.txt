@@ -99,9 +99,9 @@ python -m agent.run --target python_os --base-url http://localhost --spec-url ht
 RUN WITH RAG
 python -m agent.run --target python --base-url http://localhost:8000 --spec-url http://localhost:8000/openapi.json --mode white --token-budget 150000 --repo A:\fastapi-target-thesis --requirements docs/requirements_python.md
 
+python -m agent.run --target java --base-url http://localhost:8080 --spec-url http://localhost:8080/v3/api-docs --mode white --token-budget 150000 --rep A:\springboot-targe-thesis --requirements docs/requirements_java.md
 
-
-
+python -m agent.rag.try_context A:\springboot-targe-thesis
 ----------
 
 OS TESTING WITH SCHEMATHESIS
@@ -127,12 +127,16 @@ for b in data['bugs']:
 RUN Benchmark
 python benchmarks\score.py results\agent\agentpython_20261221_103700.json
 
-python benchmarks\score.py results\agent\agentpython_20261221_103926.json
+python benchmarks\score.py results\agent\agentjava_20261221_123620.json benchmarks\seeded_java.json
 
+
+
+
+results\agent\agentjava_20261221_120601.json
 Test result skripts
 python -c "
 import json
-with open('results/agent/agentpython_20261214_120454.json') as f:
+with open('results/agent/agentjava_20261221_123620.json') as f:
     data = json.load(f)
 print('Summary:', data['summary'])
 print()
@@ -174,3 +178,7 @@ git merge feature/streamlit-ui
 git push origin main
 git branch -d feature/streamlit-ui
 git push origin --delete feature/streamlit-ui
+
+
+
+git checkout -b <new branch>

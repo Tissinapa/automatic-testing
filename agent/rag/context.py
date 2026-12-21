@@ -1,29 +1,14 @@
-import ast
-import textwrap
 from dataclasses import dataclass
 from pathlib import Path
 
 from .index import CodeIndex
+from .java_adapter import JavaAdapter
 from .python_adapter import PythonAdapter
 from .types import CodeChunk, Handler
-
 
 MAX_CONTEXT_CHARS = 24_000   # ~6k tokens of code per endpoint
 MAX_DEPTH = 2                # hops of "function calls function"
 MAX_AMBIGUOUS = 3            # a name matching more chunks than this (get, add...) is noise
-
-def _called_names(chunk: CodeChunk) -> list[str]:
-    try:
-        tree = ast.parse(textwrap.dedent(chunk.text))
-    except SyntaxError:
-        return []
-    names = []
-    for n in ast.walk(tree):
-        if isinstance(n, ast.Name) and isinstance(n.ctx, ast.Load):
-            names.append(n.id)
-        elif isinstance(n, ast.Call) and isinstance(n.func, ast.Attribute):
-            names.append(n.func.attr)
-    return list(dict.fromkeys(names))
 
 
 @dataclass
@@ -35,21 +20,27 @@ class RepoContext:
     index: CodeIndex | None = None
 
     @classmethod
-    def build(cls, root: Path, adapter=None, index: CodeIndex | None = None) -> "RepoContext":
-        adapter = adapter or PythonAdapter()
+    def build(cls, root: Path, adapters=None, index: CodeIndex | None = None) -> "RepoContext":
+        adapters = adapters or [PythonAdapter(), JavaAdapter()]   # languages absent from the repo yield nothing
         chunks: dict[str, CodeChunk] = {}
-        for f in adapter.source_files(root):
-            for c in adapter.chunk(root, f):
-                chunks[c.id] = c
+        handlers: list[Handler] = []
+        for adapter in adapters:
+            for f in adapter.source_files(root):
+                for c in adapter.chunk(root, f):
+                    chunks[c.id] = c
+            handlers += adapter.find_handlers(root)
         by_name: dict[str, list[CodeChunk]] = {}
         for c in chunks.values():
             if not c.is_test:
-                by_name.setdefault(c.name.split(".")[-1], []).append(c)
+                short = c.name.split(".")[-1].split("#")[0]   # "Svc.run#2" -> "run"
+                by_name.setdefault(short, []).append(c)
         if index:
             index.sync(list(chunks.values()))
-        return cls(root, chunks, by_name, adapter.find_handlers(root), index)
+        return cls(root, chunks, by_name, handlers, index)
 
     def _resolve(self, name: str) -> list[CodeChunk]:
+        if name in self.chunks:                  # dependencies may be exact chunk ids
+            return [self.chunks[name]]
         found = self.by_name.get(name, [])
         return found if 0 < len(found) <= MAX_AMBIGUOUS else []
 
@@ -77,19 +68,17 @@ class RepoContext:
             chunk, depth = queue.pop(0)
             if depth >= MAX_DEPTH:
                 continue
-            for name in _called_names(chunk):
+            for name in chunk.refs:
                 for c in self._resolve(name):
                     add(c, depth + 1)
-        
+
         for c in list(selected.values()):
             m = self.chunks.get(f"{c.path}::<module>")
             if m:
                 add(m, MAX_DEPTH)   # depth MAX_DEPTH: included but not expanded
-                
         return list(selected.values())
 
 
 def render(chunks: list[CodeChunk]) -> str:
     return "\n\n".join(
         f"### {c.path}:{c.start_line}-{c.end_line} ({c.name})\n{c.text}" for c in chunks)
-    

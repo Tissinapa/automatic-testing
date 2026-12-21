@@ -1,0 +1,537 @@
+{
+  "meta": {
+    "target": "java",
+    "mode": "white",
+    "timestamp": "2026-12-21T12:36:20.615845",
+    "base_url": "http://localhost:8080",
+    "spec_url": "http://localhost:8080/v3/api-docs",
+    "iterations": 1,
+    "token_usage": 24652,
+    "termination_reason": null
+  },
+  "summary": {
+    "test_cases_generated": 0,
+    "tests_executed": 0,
+    "bugs_detected": 32,
+    "false_positives": 0,
+    "endpoints_covered": 0
+  },
+  "test_cases": [],
+  "results": [],
+  "evaluations": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "bug_detected": true,
+      "verdict": "Hardcoded static authentication token",
+      "reasoning": "VALID_TOKEN is hardcoded as 'validation-token-123' in source code. Anyone with repo access knows the secret, and it cannot be rotated without a redeployment.",
+      "severity": "critical",
+      "recommendation": "Load the expected token from an environment variable or secrets manager, never store credentials in source code."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "bug_detected": true,
+      "verdict": "Path bypass check uses contains() allowing unintended bypass",
+      "reasoning": "Using path.contains('/auth') means any path such as '/tasks/auth' or '/admin/auth/anything' skips authentication entirely, exposing protected endpoints.",
+      "severity": "high",
+      "recommendation": "Use startsWith() with exact known public prefixes or maintain an explicit allowlist of full paths checked with equals() or a proper pattern matcher."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "bug_detected": true,
+      "verdict": "Token comparison vulnerable to timing attacks",
+      "reasoning": "Using String.equals() for token comparison leaks timing information, allowing an attacker to enumerate the token character by character via timing side-channel.",
+      "severity": "high",
+      "recommendation": "Use MessageDigest.isEqual() on the byte representations of both tokens, or a constant-time comparison utility such as HmacUtils or Spring Security's CryptographicUtils."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "bug_detected": true,
+      "verdict": "GET /tasks accessible without authentication",
+      "reasoning": "All unauthenticated users can list tasks. If tasks contain sensitive or user-specific data this is a data exposure issue.",
+      "severity": "medium",
+      "recommendation": "Require authentication for GET /tasks unless the endpoint is intentionally public, and document the decision explicitly."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "bug_detected": true,
+      "verdict": "/health endpoint exposed without authentication",
+      "reasoning": "The /health path bypass is a blanket contains() match. Any path containing the word 'health' bypasses the filter, and health details may expose internal system information.",
+      "severity": "medium",
+      "recommendation": "Match the exact path '/health' with equals() and ensure the health endpoint does not return sensitive infrastructure details to unauthenticated callers."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "bug_detected": true,
+      "verdict": "Unauthorized response body is empty",
+      "reasoning": "When authentication fails only the HTTP status is set; the response body and Content-Type are not written. Clients receive an ambiguous empty 401 response.",
+      "severity": "medium",
+      "recommendation": "Write a JSON error body and set Content-Type to application/json before returning, consistent with the rest of the API error format."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginResponse.java",
+      "bug_detected": true,
+      "verdict": "No validation on tokenType field allowing arbitrary values",
+      "reasoning": "tokenType accepts any string with no validation. If caller-controlled input flows into this field it could mislead clients about token handling.",
+      "severity": "medium",
+      "recommendation": "Restrict tokenType to known valid values such as 'Bearer' using an enum or explicit validation in the constructor."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginResponse.java",
+      "bug_detected": true,
+      "verdict": "accessToken exposed without null check",
+      "reasoning": "No null check on accessToken in constructor. A null token could be serialized and sent to clients, potentially causing unexpected client-side behavior.",
+      "severity": "low",
+      "recommendation": "Add a null/empty check for accessToken in the constructor and throw IllegalArgumentException if invalid."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginRequest.java",
+      "bug_detected": true,
+      "verdict": "No input validation on username and password fields",
+      "reasoning": "username and password fields have no @NotNull, @NotBlank, or @Size constraints. Null or empty credentials can reach authentication logic, potentially causing unexpected behaviour or bypasses.",
+      "severity": "high",
+      "recommendation": "Add @NotBlank and @Size(min=1, max=255) annotations on both fields and ensure @Valid is used at the controller endpoint."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginRequest.java",
+      "bug_detected": true,
+      "verdict": "No maximum length constraint on input fields",
+      "reasoning": "Without a maximum length constraint, an attacker can send arbitrarily large strings, potentially causing denial of service via excessive memory or CPU usage during hashing.",
+      "severity": "medium",
+      "recommendation": "Add @Size(max=72) on password (bcrypt limit) and a reasonable max on username, e.g. @Size(max=100)."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskResponse.java",
+      "bug_detected": true,
+      "verdict": "Sensitive internal fields exposed in API response",
+      "reasoning": "The 'id' field (Long) exposes internal database primary keys, enabling enumeration attacks on task resources.",
+      "severity": "medium",
+      "recommendation": "Use opaque UUIDs instead of sequential Long IDs to prevent resource enumeration."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskResponse.java",
+      "bug_detected": true,
+      "verdict": "No null safety or validation on response fields",
+      "reasoning": "Fields like title, description, priority, and completed have no nullability constraints, risking NullPointerExceptions when serialized or consumed by clients.",
+      "severity": "medium",
+      "recommendation": "Add @NonNull annotations or initialize defaults; use @JsonInclude(NON_NULL) to control null field serialization."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskResponse.java",
+      "bug_detected": true,
+      "verdict": "No explicit serialization control on LocalDateTime field",
+      "reasoning": "createdAt is a LocalDateTime with no @JsonFormat annotation, leading to inconsistent or unintended date formats across environments.",
+      "severity": "low",
+      "recommendation": "Annotate createdAt with @JsonFormat(shape=JsonFormat.Shape.STRING, pattern='yyyy-MM-dd HH:mm:ss') for consistent output."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "src/main/java/com/example/springboottargethesis/model/Task.java",
+      "bug_detected": true,
+      "verdict": "No length constraint on title column",
+      "reasoning": "The title field has no @Size or @Column(length=) constraint, allowing arbitrarily long strings that could cause DB truncation or denial of service.",
+      "severity": "medium",
+      "recommendation": "Add @Column(nullable = false, length = 255) and @Size(min=1, max=255) on the title field."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "src/main/java/com/example/springboottargethesis/model/Task.java",
+      "bug_detected": true,
+      "verdict": "No validation on priority range",
+      "reasoning": "The priority field accepts any Integer value with no range check, allowing negative or arbitrarily large values that break business logic.",
+      "severity": "medium",
+      "recommendation": "Add @Min(1) @Max(5) (or appropriate bounds) to the priority field and enforce validation at the controller layer."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "src/main/java/com/example/springboottargethesis/model/Task.java",
+      "bug_detected": true,
+      "verdict": "createdAt can be overwritten by callers",
+      "reasoning": "createdAt is initialized at object construction but has no @Column(updatable=false) or setter restriction, so it can be altered after creation or via deserialization.",
+      "severity": "low",
+      "recommendation": "Annotate with @Column(name=\"created_at\", updatable=false) and use @PrePersist to set the value, preventing external modification."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskCreateRequest.java",
+      "bug_detected": true,
+      "verdict": "No validation constraints on 'title' field",
+      "reasoning": "The 'title' field has no @NotNull, @NotBlank, or @Size constraints. A null or empty title can be persisted, causing data integrity issues.",
+      "severity": "high",
+      "recommendation": "Add @NotBlank and @Size(max=255) annotations to 'title' and enable @Valid on the controller method parameter."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskCreateRequest.java",
+      "bug_detected": true,
+      "verdict": "No length constraint on 'description' field",
+      "reasoning": "The 'description' field has no @Size constraint, allowing arbitrarily large strings that can cause database truncation errors or excessive memory use.",
+      "severity": "medium",
+      "recommendation": "Add @Size(max=4000) or an appropriate maximum length constraint to the 'description' field."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskUpdateRequest.java",
+      "bug_detected": true,
+      "verdict": "No input validation on title field",
+      "reasoning": "The title field has no length or blank constraints. An empty string or extremely long value can be persisted, causing data integrity issues or storage abuse.",
+      "severity": "medium",
+      "recommendation": "Add @Size(max=255) and optionally @NotBlank (or allow null for partial update but reject empty string) using Bean Validation annotations."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Invalid credentials return HTTP 200 instead of 401",
+      "reasoning": "On failed login, the handler returns ResponseEntity.ok() (HTTP 200) with an empty token string instead of a 401 Unauthorized response. This contradicts the requirement and allows clients to misinterpret a failed login as success.",
+      "severity": "critical",
+      "recommendation": "Return ResponseEntity.status(HttpServletResponse.SC_UNAUTHORIZED).build() or ResponseEntity.status(401).build() when credentials do not match."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Hardcoded credentials in controller",
+      "reasoning": "VALID_USERNAME and VALID_PASSWORD are hardcoded constants in the controller. Credentials embedded in source code are exposed in version control and cannot be rotated without a code change.",
+      "severity": "high",
+      "recommendation": "Store credentials in externalized configuration (e.g., environment variables or a secrets manager) and inject them via @Value or a dedicated credentials service."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "/auth/login",
+      "bug_detected": true,
+      "verdict": "Empty string token returned on failed login leaks token type",
+      "reasoning": "Failed login still returns a full LoginResponse body with tokenType 'bearer' and an empty accessToken. This confirms the token scheme to an attacker and may cause client-side misuse of the empty token.",
+      "severity": "high",
+      "recommendation": "Return an empty body or an error DTO with no token fields on authentication failure, alongside the correct 401 status code."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "No explicit HTTP status code set on success response",
+      "reasoning": "The handler returns List<TaskResponse> with no @ResponseStatus or ResponseEntity, relying on Spring default 200. Any unhandled exception from findAll() will propagate as 500 with no controlled error body.",
+      "severity": "medium",
+      "recommendation": "Return ResponseEntity<List<TaskResponse>> and handle exceptions explicitly, or add @ResponseStatus and an @ExceptionHandler."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "GET /tasks explicitly bypasses authentication in the handler's filter",
+      "reasoning": "The filter contains an explicit bypass for path=/tasks and method=GET, so the handler processes all requests without any token check, exposing all task data to unauthenticated callers.",
+      "severity": "high",
+      "recommendation": "Remove the authentication bypass block for GET /tasks in the filter and require a valid Bearer token for this endpoint."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "No pagination on findAll() risks unbounded data return",
+      "reasoning": "taskRepository.findAll() fetches every row in the tasks table. With a large dataset this causes excessive memory use, slow responses, and potential OOM errors.",
+      "severity": "medium",
+      "recommendation": "Use Pageable and findAll(Pageable) to limit result size and return paginated responses."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "createTask returns HTTP 200 instead of 201",
+      "reasoning": "ResponseEntity.ok() returns HTTP 200. The requirement states that creating a task must return 201 Created. This is an incorrect status code for a resource creation endpoint.",
+      "severity": "medium",
+      "recommendation": "Replace ResponseEntity.ok(toResponse(saved)) with ResponseEntity.status(HttpStatus.CREATED).body(toResponse(saved))."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "/tasks",
+      "bug_detected": true,
+      "verdict": "No @Valid annotation on request body, allowing invalid input to reach the database",
+      "reasoning": "The handler accepts @RequestBody TaskCreateRequest without @Valid, so any Bean Validation constraints (even if added to the DTO later) are never triggered. A null or blank title will propagate to the Task entity whose title column is nullable=false, causing a database constraint violation and an unhandled 500 error instead of a 400.",
+      "severity": "high",
+      "recommendation": "Add @Valid to the @RequestBody parameter: public ResponseEntity<TaskResponse> createTask(@Valid @RequestBody TaskCreateRequest request)."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "/tasks/{id}",
+      "bug_detected": true,
+      "verdict": "Non-existent task returns 200 OK with empty body instead of 404",
+      "reasoning": "When a task is not found, orElse returns ResponseEntity.ok(new TaskResponse()), sending HTTP 200 with an empty object. Requirements state 404 must be returned for non-existent tasks.",
+      "severity": "high",
+      "recommendation": "Replace orElse(ResponseEntity.ok(new TaskResponse())) with orElse(ResponseEntity.notFound().build()) to return HTTP 404."
+    },
+    {
+      "test_id": "WB-029",
+      "endpoint": "/tasks/{id}",
+      "bug_detected": true,
+      "verdict": "GET /tasks/{id} accessible without authentication due to filter bypass",
+      "reasoning": "The filter only exempts path.equals(\"/tasks\") with GET method. However, path.contains(\"/auth\") would match any path containing that string, and GET /tasks/{id} is a different path. Actually the filter exempts only /tasks exactly, so /tasks/{id} requires auth. But path.contains checks allow bypass via crafted URLs. More critically, the handler itself applies no auth check, fully delegating to a filter that has known bypass issues already reported, leaving this endpoint exposed.",
+      "severity": "high",
+      "recommendation": "Add method-level security annotation such as @PreAuthorize or verify authentication inside the handler to ensure /tasks/{id} requires a valid token independently of filter logic."
+    },
+    {
+      "test_id": "WB-030",
+      "endpoint": "/tasks/{id}",
+      "bug_detected": true,
+      "verdict": "Missing @Valid annotation on request body",
+      "reasoning": "The @RequestBody parameter lacks @Valid, so even if Bean Validation constraints were added to TaskUpdateRequest, they would never be enforced by Spring for this endpoint.",
+      "severity": "medium",
+      "recommendation": "Add @Valid to the @RequestBody parameter: public ResponseEntity<TaskResponse> updateTask(@PathVariable Long id, @Valid @RequestBody TaskUpdateRequest request)"
+    },
+    {
+      "test_id": "WB-031",
+      "endpoint": "/tasks/{id}",
+      "bug_detected": true,
+      "verdict": "Task title can be set to empty string bypassing required-title rule",
+      "reasoning": "The null-check on request.getTitle() allows an empty string to overwrite the existing title, violating the requirement that title is required and cannot be empty. No blank/empty check is performed.",
+      "severity": "high",
+      "recommendation": "Add a check: if (request.getTitle() != null && !request.getTitle().isBlank()) before setting the title, or reject the request with 400 if title is blank."
+    },
+    {
+      "test_id": "WB-032",
+      "endpoint": "/tasks/{id}",
+      "bug_detected": true,
+      "verdict": "DELETE returns 200 OK instead of 204 No Content",
+      "reasoning": "The handler calls ResponseEntity.ok() which returns HTTP 200 with a body. Requirements state DELETE /tasks/{id} must return 204 No Content on success.",
+      "severity": "medium",
+      "recommendation": "Replace ResponseEntity.ok(toResponse(task)) with ResponseEntity.noContent().build() to return HTTP 204 with no response body."
+    }
+  ],
+  "bugs": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "method": "GET",
+      "verdict": "Hardcoded static authentication token",
+      "resoning": "VALID_TOKEN is hardcoded as 'validation-token-123' in source code. Anyone with repo access knows the secret, and it cannot be rotated without a redeployment."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "method": "GET",
+      "verdict": "Path bypass check uses contains() allowing unintended bypass",
+      "resoning": "Using path.contains('/auth') means any path such as '/tasks/auth' or '/admin/auth/anything' skips authentication entirely, exposing protected endpoints."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "method": "GET",
+      "verdict": "Token comparison vulnerable to timing attacks",
+      "resoning": "Using String.equals() for token comparison leaks timing information, allowing an attacker to enumerate the token character by character via timing side-channel."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "method": "GET",
+      "verdict": "GET /tasks accessible without authentication",
+      "resoning": "All unauthenticated users can list tasks. If tasks contain sensitive or user-specific data this is a data exposure issue."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "method": "GET",
+      "verdict": "/health endpoint exposed without authentication",
+      "resoning": "The /health path bypass is a blanket contains() match. Any path containing the word 'health' bypasses the filter, and health details may expose internal system information."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "src/main/java/com/example/springboottargethesis/security/TokenFilter.java",
+      "method": "GET",
+      "verdict": "Unauthorized response body is empty",
+      "resoning": "When authentication fails only the HTTP status is set; the response body and Content-Type are not written. Clients receive an ambiguous empty 401 response."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginResponse.java",
+      "method": "GET",
+      "verdict": "No validation on tokenType field allowing arbitrary values",
+      "resoning": "tokenType accepts any string with no validation. If caller-controlled input flows into this field it could mislead clients about token handling."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginResponse.java",
+      "method": "GET",
+      "verdict": "accessToken exposed without null check",
+      "resoning": "No null check on accessToken in constructor. A null token could be serialized and sent to clients, potentially causing unexpected client-side behavior."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginRequest.java",
+      "method": "GET",
+      "verdict": "No input validation on username and password fields",
+      "resoning": "username and password fields have no @NotNull, @NotBlank, or @Size constraints. Null or empty credentials can reach authentication logic, potentially causing unexpected behaviour or bypasses."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/LoginRequest.java",
+      "method": "GET",
+      "verdict": "No maximum length constraint on input fields",
+      "resoning": "Without a maximum length constraint, an attacker can send arbitrarily large strings, potentially causing denial of service via excessive memory or CPU usage during hashing."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskResponse.java",
+      "method": "GET",
+      "verdict": "Sensitive internal fields exposed in API response",
+      "resoning": "The 'id' field (Long) exposes internal database primary keys, enabling enumeration attacks on task resources."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskResponse.java",
+      "method": "GET",
+      "verdict": "No null safety or validation on response fields",
+      "resoning": "Fields like title, description, priority, and completed have no nullability constraints, risking NullPointerExceptions when serialized or consumed by clients."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskResponse.java",
+      "method": "GET",
+      "verdict": "No explicit serialization control on LocalDateTime field",
+      "resoning": "createdAt is a LocalDateTime with no @JsonFormat annotation, leading to inconsistent or unintended date formats across environments."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "src/main/java/com/example/springboottargethesis/model/Task.java",
+      "method": "GET",
+      "verdict": "No length constraint on title column",
+      "resoning": "The title field has no @Size or @Column(length=) constraint, allowing arbitrarily long strings that could cause DB truncation or denial of service."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "src/main/java/com/example/springboottargethesis/model/Task.java",
+      "method": "GET",
+      "verdict": "No validation on priority range",
+      "resoning": "The priority field accepts any Integer value with no range check, allowing negative or arbitrarily large values that break business logic."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "src/main/java/com/example/springboottargethesis/model/Task.java",
+      "method": "GET",
+      "verdict": "createdAt can be overwritten by callers",
+      "resoning": "createdAt is initialized at object construction but has no @Column(updatable=false) or setter restriction, so it can be altered after creation or via deserialization."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskCreateRequest.java",
+      "method": "GET",
+      "verdict": "No validation constraints on 'title' field",
+      "resoning": "The 'title' field has no @NotNull, @NotBlank, or @Size constraints. A null or empty title can be persisted, causing data integrity issues."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskCreateRequest.java",
+      "method": "GET",
+      "verdict": "No length constraint on 'description' field",
+      "resoning": "The 'description' field has no @Size constraint, allowing arbitrarily large strings that can cause database truncation errors or excessive memory use."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "src/main/java/com/example/springboottargethesis/dto/TaskUpdateRequest.java",
+      "method": "GET",
+      "verdict": "No input validation on title field",
+      "resoning": "The title field has no length or blank constraints. An empty string or extremely long value can be persisted, causing data integrity issues or storage abuse."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Invalid credentials return HTTP 200 instead of 401",
+      "resoning": "On failed login, the handler returns ResponseEntity.ok() (HTTP 200) with an empty token string instead of a 401 Unauthorized response. This contradicts the requirement and allows clients to misinterpret a failed login as success."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Hardcoded credentials in controller",
+      "resoning": "VALID_USERNAME and VALID_PASSWORD are hardcoded constants in the controller. Credentials embedded in source code are exposed in version control and cannot be rotated without a code change."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "/auth/login",
+      "method": "POST",
+      "verdict": "Empty string token returned on failed login leaks token type",
+      "resoning": "Failed login still returns a full LoginResponse body with tokenType 'bearer' and an empty accessToken. This confirms the token scheme to an attacker and may cause client-side misuse of the empty token."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "verdict": "No explicit HTTP status code set on success response",
+      "resoning": "The handler returns List<TaskResponse> with no @ResponseStatus or ResponseEntity, relying on Spring default 200. Any unhandled exception from findAll() will propagate as 500 with no controlled error body."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "verdict": "GET /tasks explicitly bypasses authentication in the handler's filter",
+      "resoning": "The filter contains an explicit bypass for path=/tasks and method=GET, so the handler processes all requests without any token check, exposing all task data to unauthenticated callers."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "/tasks",
+      "method": "GET",
+      "verdict": "No pagination on findAll() risks unbounded data return",
+      "resoning": "taskRepository.findAll() fetches every row in the tasks table. With a large dataset this causes excessive memory use, slow responses, and potential OOM errors."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "createTask returns HTTP 200 instead of 201",
+      "resoning": "ResponseEntity.ok() returns HTTP 200. The requirement states that creating a task must return 201 Created. This is an incorrect status code for a resource creation endpoint."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "/tasks",
+      "method": "POST",
+      "verdict": "No @Valid annotation on request body, allowing invalid input to reach the database",
+      "resoning": "The handler accepts @RequestBody TaskCreateRequest without @Valid, so any Bean Validation constraints (even if added to the DTO later) are never triggered. A null or blank title will propagate to the Task entity whose title column is nullable=false, causing a database constraint violation and an unhandled 500 error instead of a 400."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "/tasks/{id}",
+      "method": "GET",
+      "verdict": "Non-existent task returns 200 OK with empty body instead of 404",
+      "resoning": "When a task is not found, orElse returns ResponseEntity.ok(new TaskResponse()), sending HTTP 200 with an empty object. Requirements state 404 must be returned for non-existent tasks."
+    },
+    {
+      "test_id": "WB-029",
+      "endpoint": "/tasks/{id}",
+      "method": "GET",
+      "verdict": "GET /tasks/{id} accessible without authentication due to filter bypass",
+      "resoning": "The filter only exempts path.equals(\"/tasks\") with GET method. However, path.contains(\"/auth\") would match any path containing that string, and GET /tasks/{id} is a different path. Actually the filter exempts only /tasks exactly, so /tasks/{id} requires auth. But path.contains checks allow bypass via crafted URLs. More critically, the handler itself applies no auth check, fully delegating to a filter that has known bypass issues already reported, leaving this endpoint exposed."
+    },
+    {
+      "test_id": "WB-030",
+      "endpoint": "/tasks/{id}",
+      "method": "PUT",
+      "verdict": "Missing @Valid annotation on request body",
+      "resoning": "The @RequestBody parameter lacks @Valid, so even if Bean Validation constraints were added to TaskUpdateRequest, they would never be enforced by Spring for this endpoint."
+    },
+    {
+      "test_id": "WB-031",
+      "endpoint": "/tasks/{id}",
+      "method": "PUT",
+      "verdict": "Task title can be set to empty string bypassing required-title rule",
+      "resoning": "The null-check on request.getTitle() allows an empty string to overwrite the existing title, violating the requirement that title is required and cannot be empty. No blank/empty check is performed."
+    },
+    {
+      "test_id": "WB-032",
+      "endpoint": "/tasks/{id}",
+      "method": "DELETE",
+      "verdict": "DELETE returns 200 OK instead of 204 No Content",
+      "resoning": "The handler calls ResponseEntity.ok() which returns HTTP 200 with a body. Requirements state DELETE /tasks/{id} must return 204 No Content on success."
+    }
+  ]
+}
