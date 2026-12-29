@@ -1,0 +1,3 @@
+# A:\oss\spring-petclinic-rest: 488 chunks {'java': 488}, 1 handlers
+ANY //  (193 chars)
+     src/main/java/org/springframework/samples/petclinic/rest/controller/v1/RootRestControllerV1.java::RootRestControllerV1.redirectToSwagger

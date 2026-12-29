@@ -1,6 +1,7 @@
 import os
 import re
 from pathlib import Path
+from urllib.parse import urlparse
 
 import tree_sitter_java
 from tree_sitter import Language, Parser
@@ -14,10 +15,42 @@ MAPPINGS = {"GetMapping": "GET", "PostMapping": "POST", "PutMapping": "PUT",
 CONTROLLER_ANNOTATIONS = {"RestController", "Controller"}
 FILTER_TYPES = {"Filter", "OncePerRequestFilter", "GenericFilterBean", "HandlerInterceptor"}
 TYPE_NODES = {"class_declaration", "interface_declaration", "enum_declaration", "record_declaration"}
+SECURITY_ANNOTATIONS = {"EnableWebSecurity", "EnableMethodSecurity", "EnableGlobalMethodSecurity"}
 # getX() { return x; }   setX(v) { this.x = v; }
 ACCESSOR = re.compile(r"^\{\s*(return\s+(this\.)?\w+\s*;|(this\.)?\w+\s*=\s*\w+\s*;)\s*\}$")
 
 _PARSER = Parser(Language(tree_sitter_java.language()))
+SPEC_NAMES = {"openapi.yml", "openapi.yaml", "openapi.json", "swagger.yml", "swagger.yaml", "swagger.json"}
+HTTP_VERBS = {"GET", "POST", "PUT", "DELETE", "PATCH"}
+
+
+def _openapi_operations(root: Path) -> dict[str, tuple[str, str]]:
+    """operationId -> (METHOD, path) from OpenAPI files in the repo (contract-first projects)."""
+    try:
+        import yaml
+    except ImportError:
+        return {}
+    loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)
+    ops: dict[str, tuple[str, str]] = {}
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = [d for d in dirnames if d not in SKIP_DIRS]
+        for f in filenames:
+            if f.lower() not in SPEC_NAMES:
+                continue
+            try:   # YAML is a superset of JSON, so one loader reads both
+                spec = yaml.load(Path(dirpath, f).read_text(encoding="utf-8"), Loader=loader)
+            except Exception:
+                continue
+            if not isinstance(spec, dict):
+                continue
+            servers = spec.get("servers") or []
+            url = servers[0].get("url", "") if servers and isinstance(servers[0], dict) else ""
+            base = urlparse(url).path.rstrip("/")
+            for path, item in (spec.get("paths") or {}).items():
+                for verb, op in (item.items() if isinstance(item, dict) else []):
+                    if verb.upper() in HTTP_VERBS and isinstance(op, dict) and op.get("operationId"):
+                        ops[str(op["operationId"])] = (verb.upper(), base + path)
+    return ops
 
 
 def _txt(node) -> str:
@@ -60,8 +93,11 @@ def _types(node, prefix: str = ""):
 def _is_accessor(m) -> bool:
     body = m.child_by_field_name("body")
     name = _txt(m.child_by_field_name("name"))
-    if (body is None or not name.startswith(("get", "set", "is"))
-            or not ACCESSOR.match(_txt(body).strip())):
+    params = m.child_by_field_name("parameters")
+    n_params = params.named_child_count if params is not None else 0
+    # getters/is-ers take no parameters, setters exactly one: getOwner(Integer id) is a handler
+    shaped = (name.startswith(("get", "is")) and n_params == 0) or (name.startswith("set") and n_params == 1)
+    if body is None or not shaped or not ACCESSOR.match(_txt(body).strip()):
         return False
     # a mapped method is a handler even if it is one line long
     return not any(a in MAPPINGS or a == "RequestMapping" for a, _ in _annotations(m))
@@ -112,7 +148,9 @@ def _class_parts(t) -> list:
 def _is_filter(t) -> bool:
     heads = [_txt(c) for c in t.children if c.type in ("superclass", "super_interfaces")]
     words = set(re.findall(r"\w+", " ".join(heads)))
-    return bool(words & FILTER_TYPES) or any(a == "EnableWebSecurity" for a, _ in _annotations(t))
+    if "SecurityFilterChain" in _txt(t):
+        return True
+    return bool(words & FILTER_TYPES) or any(a in SECURITY_ANNOTATIONS for a, _ in _annotations(t))
 
 
 def _is_test(rel: str) -> bool:
@@ -174,6 +212,7 @@ class JavaAdapter:
                     filter_ids += [f"{rel}::{qual}.{n}" for n, _ in _members(t)]
 
         handlers: list[Handler] = []
+        ops = _openapi_operations(root)
         for rel, tree in parsed:
             for qual, t in _types(tree.root_node):
                 ann = dict(_annotations(t))
@@ -196,4 +235,10 @@ class JavaAdapter:
                             method=method, path=path or "/", chunk_id=f"{rel}::{qual}.{name}",
                             dependencies=injected + tuple(filter_ids)))
                         break
+                    else:   # no mapping annotation: maybe it implements an operationId of the spec
+                        if name.split("#")[0] in ops:
+                            verb, path = ops[name.split("#")[0]]
+                            handlers.append(Handler(
+                                method=verb, path=path, chunk_id=f"{rel}::{qual}.{name}",
+                                dependencies=injected + tuple(filter_ids)))    
         return handlers

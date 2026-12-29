@@ -102,6 +102,9 @@ python -m agent.run --target python --base-url http://localhost:8000 --spec-url 
 python -m agent.run --target java --base-url http://localhost:8080 --spec-url http://localhost:8080/v3/api-docs --mode white --token-budget 150000 --rep A:\springboot-targe-thesis --requirements docs/requirements_java.md
 
 python -m agent.rag.try_context A:\springboot-targe-thesis
+
+python -m agent.run --target python --base-url http://localhost --spec-url http://localhost/api/v1/openapi.json  --mode white --token-budget 150000 --repo A:\oss\full-stack-fastapi-template --requirements docs/requirements_python_os.md
+
 ----------
 
 OS TESTING WITH SCHEMATHESIS
@@ -111,11 +114,11 @@ uv run schemathesis run https://petstore3.swagger.io/api/v3/openapi.json --check
 FastApi full-stack template
 uv run schemathesis run http://localhost/api/v1/openapi.json --checks all --report junit --report-dir results/schemathesis/python_os
 
-
+PYTHON
 Test result skripts
 python -c "
 import json
-with open('results/agent/agentpython_20261221_100927.json') as f:
+with open('results/agent/agentpython_20261229_124307.json') as f:
     data = json.load(f)
 print('Summary:', data['summary'])
 print()
@@ -131,7 +134,7 @@ python benchmarks\score.py results\agent\agentjava_20261221_123620.json benchmar
 
 
 
-
+JAVA
 results\agent\agentjava_20261221_120601.json
 Test result skripts
 python -c "

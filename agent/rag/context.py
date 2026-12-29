@@ -1,4 +1,4 @@
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 
 from .index import CodeIndex
@@ -18,6 +18,7 @@ class RepoContext:
     by_name: dict[str, list[CodeChunk]]
     handlers: list[Handler]
     index: CodeIndex | None = None
+    skipped: list[str] = field(default_factory=list)   # files no adapter could parse
 
     @classmethod
     def build(cls, root: Path, adapters=None, index: CodeIndex | None = None) -> "RepoContext":
@@ -36,11 +37,19 @@ class RepoContext:
                 by_name.setdefault(short, []).append(c)
         if index:
             index.sync(list(chunks.values()))
-        return cls(root, chunks, by_name, handlers, index)
+        skipped = [s for a in adapters for s in getattr(a, "skipped", [])]
+        return cls(root, chunks, by_name, handlers, index, skipped)
 
     def _resolve(self, name: str) -> list[CodeChunk]:
         if name in self.chunks:                  # dependencies may be exact chunk ids
             return [self.chunks[name]]
+        if "." in name:                          # "crud.create_user": prefer the module named crud
+            mod, short = name.rsplit(".", 1)
+            found = self.by_name.get(short, [])
+            in_mod = [c for c in found if Path(c.path).stem == mod]
+            if in_mod:
+                return in_mod if len(in_mod) <= MAX_AMBIGUOUS else []
+            return found if len(found) == 1 else []   # alias or unknown module: only if unambiguous
         found = self.by_name.get(name, [])
         return found if 0 < len(found) <= MAX_AMBIGUOUS else []
 

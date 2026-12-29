@@ -1,0 +1,537 @@
+{
+  "meta": {
+    "target": "python",
+    "mode": "white",
+    "timestamp": "2026-12-29T12:43:07.907972",
+    "base_url": "http://localhost",
+    "spec_url": "http://localhost/api/v1/openapi.json",
+    "iterations": 1,
+    "token_usage": 74056,
+    "termination_reason": null
+  },
+  "summary": {
+    "test_cases_generated": 0,
+    "tests_executed": 0,
+    "bugs_detected": 32,
+    "false_positives": 0,
+    "endpoints_covered": 0
+  },
+  "test_cases": [],
+  "results": [],
+  "evaluations": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "backend/app/api/deps.py",
+      "bug_detected": true,
+      "verdict": "Invalid except clause silently fails to catch validation exceptions",
+      "reasoning": "The line 'except InvalidTokenError, ValidationError:' uses Python 2 syntax. In Python 3 this is parsed as 'except InvalidTokenError as ValidationError:', catching only InvalidTokenError and rebinding the name ValidationError. A malformed or malicious JWT that triggers a ValidationError (e.g. missing 'sub' field) will propagate as an unhandled 500 error instead of a 403, and the local name ValidationError is overwritten, masking the import.",
+      "severity": "high",
+      "recommendation": "Change to 'except (InvalidTokenError, ValidationError):' to correctly catch both exception types in Python 3."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "backend/app/models.py",
+      "bug_detected": true,
+      "verdict": "UserUpdate allows privilege escalation via is_superuser and is_active fields",
+      "reasoning": "UserUpdate includes is_superuser and is_active fields. If any endpoint accepts UserUpdate for non-admin users, an attacker can send {\"is_superuser\": true} to elevate their own privileges.",
+      "severity": "high",
+      "recommendation": "Remove is_superuser and is_active from UserUpdate. Use a separate admin-only schema for those fields, similar to how UserUpdateMe only exposes safe fields."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "backend/app/models.py",
+      "bug_detected": true,
+      "verdict": "ItemPublic exposes owner_id to all callers",
+      "reasoning": "ItemPublic serialises owner_id (a user UUID) in every item response. An attacker enumerating items can harvest user UUIDs for use in targeted attacks or user enumeration.",
+      "severity": "medium",
+      "recommendation": "Remove owner_id from ItemPublic unless it is explicitly required by a consumer, or restrict item listing endpoints to owners and superusers only."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "backend/app/crud.py",
+      "bug_detected": true,
+      "verdict": "Hardcoded public DUMMY_HASH undermines timing-attack protection",
+      "reasoning": "DUMMY_HASH is a fixed, source-visible argon2id hash. An attacker who obtains the source can pre-compute the expected verification time for that exact hash and distinguish 'user not found' from 'wrong password' by timing, negating the protection.",
+      "severity": "medium",
+      "recommendation": "Generate a random DUMMY_HASH at application startup (e.g. get_password_hash(secrets.token_hex(32))) so its cost parameters match production hashes but the value is not predictable."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "backend/app/crud.py",
+      "bug_detected": true,
+      "verdict": "update_user writes raw password field into the database if hashing is skipped",
+      "reasoning": "user_data still contains the plaintext 'password' key when sqlmodel_update is called. If the model column name matches, the plaintext password could be written to the wrong column alongside the hashed one.",
+      "severity": "high",
+      "recommendation": "Remove the 'password' key from user_data before calling sqlmodel_update: user_data.pop('password', None)."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "backend/app/core/security.py",
+      "bug_detected": true,
+      "verdict": "verify_password return value exposes hash update signal without enforcing rehash",
+      "reasoning": "verify_password returns a tuple (bool, str|None) but callers expecting a plain bool will get a truthy tuple even when authentication fails, because a non-empty tuple is always truthy in Python.",
+      "severity": "high",
+      "recommendation": "Ensure all callers unpack the tuple correctly, or wrap the function to return only the bool and handle rehashing internally."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "backend/app/utils.py",
+      "bug_detected": true,
+      "verdict": "Plaintext password included in new account email",
+      "reasoning": "The raw password is passed into the email template context and sent to the user. An attacker who intercepts the email or gains access to email logs obtains the plaintext credential.",
+      "severity": "high",
+      "recommendation": "Never send plaintext passwords. Send a one-time password-set link instead, similar to the reset-password flow."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "backend/app/utils.py",
+      "bug_detected": true,
+      "verdict": "Path traversal in email template loading",
+      "reasoning": "template_name is passed directly into a filesystem path without sanitization: Path(__file__).parent / 'email-templates' / template_name. An attacker who controls template_name (e.g. '../../secrets.env') can read arbitrary files on the server.",
+      "severity": "high",
+      "recommendation": "Validate that the resolved path is strictly inside the email-templates directory before reading, e.g. check resolved_path.parent == templates_dir."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "backend/app/utils.py",
+      "bug_detected": true,
+      "verdict": "Full SMTP response logged, may expose credentials or tokens",
+      "reasoning": "logger.info(f'send email result: {response}') logs the full SMTP response object. Depending on the library, this may include authentication details or message content, exposing sensitive data in log files.",
+      "severity": "medium",
+      "recommendation": "Log only specific safe fields such as response status code, not the full response object."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "/items/",
+      "bug_detected": true,
+      "verdict": "Unbounded pagination parameters allow excessive data retrieval",
+      "reasoning": "skip and limit have no upper bound validation. An attacker can send limit=2147483647 to force a full table scan and return all items, causing DoS or data over-exposure.",
+      "severity": "medium",
+      "recommendation": "Add Query constraints, e.g. limit: int = Query(default=100, le=1000) and skip: int = Query(default=0, ge=0)."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "/items/",
+      "bug_detected": true,
+      "verdict": "model_validate passes raw user input allowing field injection into Item model",
+      "reasoning": "Item.model_validate(item_in, ...) passes the ItemCreate Pydantic model directly. If item_in is passed as a dict or model_dump, extra fields not in ItemCreate but present in Item (e.g. id, created_at) could be injected by a crafted request, allowing an attacker to supply their own item UUID or timestamp.",
+      "severity": "high",
+      "recommendation": "Pass item_in as a validated dict via item_in.model_dump() and explicitly allowlist only expected fields before calling model_validate, e.g. Item.model_validate(item_in.model_dump(), update={'owner_id': current_user.id})."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "/items/{id}",
+      "bug_detected": true,
+      "verdict": "owner_id can be overwritten via ItemUpdate if model is extended",
+      "reasoning": "item.sqlmodel_update(update_dict) applies all fields from item_in.model_dump(exclude_unset=True) directly onto the Item ORM object with no field filtering. If ItemUpdate ever gains an owner_id field (or already inherits one), an attacker can transfer ownership of any item they own to another user by sending {\"owner_id\": \"<victim-uuid>\"} in the request body.",
+      "severity": "high",
+      "recommendation": "Explicitly whitelist allowed update fields before calling sqlmodel_update, or use a dedicated update schema that never includes owner_id."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "/password-recovery/{email}",
+      "bug_detected": true,
+      "verdict": "Unhandled AssertionError from send_email crashes endpoint with 500",
+      "reasoning": "send_email uses 'assert settings.emails_enabled' which raises AssertionError if email is not configured. The handler has no try/except, so any caller triggers an unhandled 500 exposing internal assertion text when email is misconfigured.",
+      "severity": "medium",
+      "recommendation": "Wrap the send_email call in a try/except block and handle configuration or send failures gracefully without leaking internal state."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "/reset-password/",
+      "bug_detected": true,
+      "verdict": "Inactive user error leaks account existence",
+      "reasoning": "When the user exists but is inactive, the code raises 'Inactive user' instead of 'Invalid token'. An attacker can enumerate valid (but inactive) accounts by observing the different error message.",
+      "severity": "medium",
+      "recommendation": "Return the same 'Invalid token' detail for inactive users, identical to the not-found and invalid-token branches."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "/password-recovery-html-content/{email}",
+      "bug_detected": true,
+      "verdict": "Valid password-reset token exposed in HTML response body",
+      "reasoning": "A real, signed JWT reset token is generated and embedded in the HTML returned to the caller. Any superuser can call POST /password-recovery-html-content/{email} for any account and receive a working token that lets them reset that user's password without their knowledge.",
+      "severity": "high",
+      "recommendation": "Return only a preview with a placeholder link, or generate the token only when the actual recovery email is sent, not in this preview endpoint."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "/password-recovery-html-content/{email}",
+      "bug_detected": true,
+      "verdict": "Reset token included in response header in plaintext",
+      "reasoning": "The subject header value is set as 'subject:' (with colon in the key) and the HTML containing the token link is returned. Combined with the token in the body, the full reset link is exposed in a loggable HTTP response.",
+      "severity": "medium",
+      "recommendation": "Do not embed live tokens in preview responses; use a sanitised placeholder URL instead."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "/password-recovery-html-content/{email}",
+      "bug_detected": true,
+      "verdict": "Malformed HTTP response header key contains a colon",
+      "reasoning": "The header is set as {\"subject:\": email_data.subject} where the key itself contains a trailing colon, producing an invalid HTTP header name that clients cannot reliably parse.",
+      "severity": "low",
+      "recommendation": "Change the header key to \"subject\" (without the colon): headers={\"subject\": email_data.subject}."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "/private/users/",
+      "bug_detected": true,
+      "verdict": "Endpoint requires no authentication",
+      "reasoning": "The handler has no auth dependency (no CurrentUser, no TokenDep). Any unauthenticated caller can POST /private/users/ and create a new user account.",
+      "severity": "critical",
+      "recommendation": "Add CurrentUser or a superuser check as a dependency, e.g. current_user: CurrentUser = Depends(get_current_active_superuser)."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "/private/users/",
+      "bug_detected": true,
+      "verdict": "is_superuser can be set via PrivateUserCreate combined with User constructor defaults",
+      "reasoning": "User is constructed directly without restricting is_superuser or is_active. Because the endpoint is unauthenticated, an attacker can craft a request; and UserBase defaults is_superuser=False but nothing prevents passing extra fields that SQLModel/Pydantic may coerce through. More critically, combined with no auth, any caller can freely create accounts.",
+      "severity": "high",
+      "recommendation": "Restrict account creation to authenticated superusers and explicitly set is_superuser=False and is_active based on policy, never trusting caller-supplied values."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "/private/users/",
+      "bug_detected": true,
+      "verdict": "is_verified field accepted but silently ignored",
+      "reasoning": "PrivateUserCreate declares is_verified: bool = False but create_user never uses it when constructing the User object, so caller intent is silently discarded.",
+      "severity": "medium",
+      "recommendation": "Either apply is_verified when constructing the User, or remove the field from PrivateUserCreate to avoid misleading callers."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "/users/",
+      "bug_detected": true,
+      "verdict": "Unbounded skip parameter enables offset-based resource exhaustion and data scraping",
+      "reasoning": "skip: int = 0 and limit: int = 100 have no upper bound validation. An attacker with superuser credentials can pass skip=1000000 or limit=1000000 to fetch all user records or cause large DB scans.",
+      "severity": "medium",
+      "recommendation": "Use Query(ge=0, le=10000) for skip and Query(ge=1, le=1000) for limit to enforce safe bounds."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "/users/",
+      "bug_detected": true,
+      "verdict": "Plaintext password passed to email generation in handler",
+      "reasoning": "The handler explicitly passes user_in.password (plaintext) to generate_new_account_email, causing the raw password to be embedded in and sent via the welcome email, exposing credentials in transit and in email logs.",
+      "severity": "high",
+      "recommendation": "Do not include the plaintext password in the welcome email. Send a password-reset link instead, or omit the password entirely from the email content."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "/users/me/password",
+      "bug_detected": true,
+      "verdict": "Same-password check performed after password verification, allowing bypass via incorrect current password",
+      "reasoning": "verify_password is called before the same-password check. If an attacker submits current_password==new_password with the correct current password, the check catches it. But the logic order means the verified result is consumed before the equality guard runs. More critically, if body.current_password != body.new_password is evaluated after verify_password succeeds, a user can set their password to the same hash by submitting a password that hashes identically but differs in string representation (e.g. Unicode normalization variants), bypassing the guard. The equality check should precede the expensive verification call and should not be relied upon for security alone.",
+      "severity": "medium",
+      "recommendation": "Move the same-password check (body.current_password == body.new_password) to before the verify_password call to avoid unnecessary hashing work and to enforce the policy before any credential verification."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "/users/me/password",
+      "bug_detected": true,
+      "verdict": "Password update does not refresh the session object before committing, risking stale data overwrite",
+      "reasoning": "current_user is obtained from get_current_user which uses session.get(). The handler then mutates current_user.hashed_password and calls session.add(current_user) followed by session.commit(). There is no session.refresh() call after commit. If the User object was modified concurrently (e.g. by an admin), those changes would be silently overwritten with the stale in-memory object, causing data loss of other user fields.",
+      "severity": "high",
+      "recommendation": "Call session.refresh(current_user) after session.commit() to ensure the returned state is consistent, and consider using optimistic locking or a targeted UPDATE statement to avoid overwriting concurrent changes."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "/users/me",
+      "bug_detected": true,
+      "verdict": "User items may not be cascade-deleted when using session.delete()",
+      "reasoning": "session.delete(current_user) relies on SQLModel/SQLAlchemy ORM cascade. If the DB foreign key lacks ON DELETE CASCADE and ORM cascade_delete is not configured to emit DELETE for children before the parent, items rows may become orphaned or cause a FK violation depending on DB configuration.",
+      "severity": "medium",
+      "recommendation": "Explicitly delete the user's items before deleting the user, or verify that the database schema has ON DELETE CASCADE on items.owner_id to ensure consistent behaviour independent of ORM session state."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "/users/signup",
+      "bug_detected": true,
+      "verdict": "User enumeration via signup endpoint",
+      "reasoning": "The error message 'The user with this email already exists in the system' allows an attacker to enumerate registered email addresses by attempting signups.",
+      "severity": "medium",
+      "recommendation": "Return a generic message such as 'If this email is not registered, your account has been created' regardless of whether the email exists."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "/users/signup",
+      "bug_detected": true,
+      "verdict": "No check for open registration being allowed",
+      "reasoning": "The handler has no guard on settings.USERS_OPEN_REGISTRATION (or equivalent), so anyone can create accounts even when self-registration should be disabled. The superuser-only create_user route at POST /users/ uses get_current_active_superuser, but this public route has no such control.",
+      "severity": "high",
+      "recommendation": "Add a check such as 'if not settings.USERS_OPEN_REGISTRATION: raise HTTPException(status_code=403, ...)' at the start of register_user."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "/users/{user_id}",
+      "bug_detected": true,
+      "verdict": "None check on user occurs after privilege check, superuser gets null return",
+      "reasoning": "user is fetched then compared with current_user before checking if user is None. If user is None and current_user is a superuser, the None check at line 170 is reached and 404 is raised, but if user is None and current_user is not a superuser, a 403 is raised instead of 404, leaking that the user does not exist. Worse, if session.get returns None and current_user somehow equals None (edge), None is returned past response_model serialization.",
+      "severity": "high",
+      "recommendation": "Check if user is None immediately after the session.get call, before any equality or privilege checks."
+    },
+    {
+      "test_id": "WB-029",
+      "endpoint": "/users/{user_id}",
+      "bug_detected": true,
+      "verdict": "Superuser can promote any user to superuser via unguarded is_superuser field",
+      "reasoning": "The handler passes user_in (UserUpdate) directly to crud.update_user with no filtering of is_superuser or is_active. Any superuser can PATCH /{user_id} with {\"is_superuser\": true} to elevate an arbitrary account, violating least-privilege. The handler never strips these fields before the update.",
+      "severity": "high",
+      "recommendation": "Before calling crud.update_user, explicitly remove or ignore is_superuser and is_active from user_in, or use a separate schema that excludes privilege fields."
+    },
+    {
+      "test_id": "WB-030",
+      "endpoint": "/users/{user_id}",
+      "bug_detected": true,
+      "verdict": "Email uniqueness check is case-sensitive, allowing duplicate accounts via case variation",
+      "reasoning": "The check `if user_in.email:` followed by `crud.get_user_by_email` does a case-sensitive match. A superuser can set a user's email to 'Admin@Example.com' even if 'admin@example.com' exists, bypassing the conflict guard and potentially causing duplicate-email issues.",
+      "severity": "medium",
+      "recommendation": "Normalize (lowercase) user_in.email before the uniqueness check and before persisting, or use a case-insensitive query in get_user_by_email."
+    },
+    {
+      "test_id": "WB-031",
+      "endpoint": "/users/{user_id}",
+      "bug_detected": true,
+      "verdict": "Self-deletion check uses ORM object equality which may not catch all cases",
+      "reasoning": "The check `if user == current_user` relies on SQLModel/SQLAlchemy ORM object equality. If the two User objects are loaded in different session states or detached, equality may fall back to Python object identity (different objects, same DB row), allowing a superuser to delete their own account.",
+      "severity": "medium",
+      "recommendation": "Compare by ID explicitly: `if user.id == current_user.id` to guarantee correct identity comparison regardless of ORM session state."
+    },
+    {
+      "test_id": "WB-032",
+      "endpoint": "/utils/test-email/",
+      "bug_detected": true,
+      "verdict": "email_to passed as query parameter on POST endpoint",
+      "reasoning": "The function signature `def test_email(email_to: EmailStr)` with no Body() annotation causes FastAPI to bind email_to as a query parameter. The target email address is then logged and transmitted in URLs, exposing it in server logs, proxies, and browser history.",
+      "severity": "medium",
+      "recommendation": "Accept email_to in the request body using a Pydantic schema or `email_to: EmailStr = Body(...)` to prevent the address appearing in URLs and logs."
+    }
+  ],
+  "bugs": [
+    {
+      "test_id": "WB-001",
+      "endpoint": "backend/app/api/deps.py",
+      "method": "GET",
+      "verdict": "Invalid except clause silently fails to catch validation exceptions",
+      "resoning": "The line 'except InvalidTokenError, ValidationError:' uses Python 2 syntax. In Python 3 this is parsed as 'except InvalidTokenError as ValidationError:', catching only InvalidTokenError and rebinding the name ValidationError. A malformed or malicious JWT that triggers a ValidationError (e.g. missing 'sub' field) will propagate as an unhandled 500 error instead of a 403, and the local name ValidationError is overwritten, masking the import."
+    },
+    {
+      "test_id": "WB-002",
+      "endpoint": "backend/app/models.py",
+      "method": "GET",
+      "verdict": "UserUpdate allows privilege escalation via is_superuser and is_active fields",
+      "resoning": "UserUpdate includes is_superuser and is_active fields. If any endpoint accepts UserUpdate for non-admin users, an attacker can send {\"is_superuser\": true} to elevate their own privileges."
+    },
+    {
+      "test_id": "WB-003",
+      "endpoint": "backend/app/models.py",
+      "method": "GET",
+      "verdict": "ItemPublic exposes owner_id to all callers",
+      "resoning": "ItemPublic serialises owner_id (a user UUID) in every item response. An attacker enumerating items can harvest user UUIDs for use in targeted attacks or user enumeration."
+    },
+    {
+      "test_id": "WB-004",
+      "endpoint": "backend/app/crud.py",
+      "method": "GET",
+      "verdict": "Hardcoded public DUMMY_HASH undermines timing-attack protection",
+      "resoning": "DUMMY_HASH is a fixed, source-visible argon2id hash. An attacker who obtains the source can pre-compute the expected verification time for that exact hash and distinguish 'user not found' from 'wrong password' by timing, negating the protection."
+    },
+    {
+      "test_id": "WB-005",
+      "endpoint": "backend/app/crud.py",
+      "method": "GET",
+      "verdict": "update_user writes raw password field into the database if hashing is skipped",
+      "resoning": "user_data still contains the plaintext 'password' key when sqlmodel_update is called. If the model column name matches, the plaintext password could be written to the wrong column alongside the hashed one."
+    },
+    {
+      "test_id": "WB-006",
+      "endpoint": "backend/app/core/security.py",
+      "method": "GET",
+      "verdict": "verify_password return value exposes hash update signal without enforcing rehash",
+      "resoning": "verify_password returns a tuple (bool, str|None) but callers expecting a plain bool will get a truthy tuple even when authentication fails, because a non-empty tuple is always truthy in Python."
+    },
+    {
+      "test_id": "WB-007",
+      "endpoint": "backend/app/utils.py",
+      "method": "GET",
+      "verdict": "Plaintext password included in new account email",
+      "resoning": "The raw password is passed into the email template context and sent to the user. An attacker who intercepts the email or gains access to email logs obtains the plaintext credential."
+    },
+    {
+      "test_id": "WB-008",
+      "endpoint": "backend/app/utils.py",
+      "method": "GET",
+      "verdict": "Path traversal in email template loading",
+      "resoning": "template_name is passed directly into a filesystem path without sanitization: Path(__file__).parent / 'email-templates' / template_name. An attacker who controls template_name (e.g. '../../secrets.env') can read arbitrary files on the server."
+    },
+    {
+      "test_id": "WB-009",
+      "endpoint": "backend/app/utils.py",
+      "method": "GET",
+      "verdict": "Full SMTP response logged, may expose credentials or tokens",
+      "resoning": "logger.info(f'send email result: {response}') logs the full SMTP response object. Depending on the library, this may include authentication details or message content, exposing sensitive data in log files."
+    },
+    {
+      "test_id": "WB-010",
+      "endpoint": "/items/",
+      "method": "GET",
+      "verdict": "Unbounded pagination parameters allow excessive data retrieval",
+      "resoning": "skip and limit have no upper bound validation. An attacker can send limit=2147483647 to force a full table scan and return all items, causing DoS or data over-exposure."
+    },
+    {
+      "test_id": "WB-011",
+      "endpoint": "/items/",
+      "method": "POST",
+      "verdict": "model_validate passes raw user input allowing field injection into Item model",
+      "resoning": "Item.model_validate(item_in, ...) passes the ItemCreate Pydantic model directly. If item_in is passed as a dict or model_dump, extra fields not in ItemCreate but present in Item (e.g. id, created_at) could be injected by a crafted request, allowing an attacker to supply their own item UUID or timestamp."
+    },
+    {
+      "test_id": "WB-012",
+      "endpoint": "/items/{id}",
+      "method": "PUT",
+      "verdict": "owner_id can be overwritten via ItemUpdate if model is extended",
+      "resoning": "item.sqlmodel_update(update_dict) applies all fields from item_in.model_dump(exclude_unset=True) directly onto the Item ORM object with no field filtering. If ItemUpdate ever gains an owner_id field (or already inherits one), an attacker can transfer ownership of any item they own to another user by sending {\"owner_id\": \"<victim-uuid>\"} in the request body."
+    },
+    {
+      "test_id": "WB-013",
+      "endpoint": "/password-recovery/{email}",
+      "method": "POST",
+      "verdict": "Unhandled AssertionError from send_email crashes endpoint with 500",
+      "resoning": "send_email uses 'assert settings.emails_enabled' which raises AssertionError if email is not configured. The handler has no try/except, so any caller triggers an unhandled 500 exposing internal assertion text when email is misconfigured."
+    },
+    {
+      "test_id": "WB-014",
+      "endpoint": "/reset-password/",
+      "method": "POST",
+      "verdict": "Inactive user error leaks account existence",
+      "resoning": "When the user exists but is inactive, the code raises 'Inactive user' instead of 'Invalid token'. An attacker can enumerate valid (but inactive) accounts by observing the different error message."
+    },
+    {
+      "test_id": "WB-015",
+      "endpoint": "/password-recovery-html-content/{email}",
+      "method": "POST",
+      "verdict": "Valid password-reset token exposed in HTML response body",
+      "resoning": "A real, signed JWT reset token is generated and embedded in the HTML returned to the caller. Any superuser can call POST /password-recovery-html-content/{email} for any account and receive a working token that lets them reset that user's password without their knowledge."
+    },
+    {
+      "test_id": "WB-016",
+      "endpoint": "/password-recovery-html-content/{email}",
+      "method": "POST",
+      "verdict": "Reset token included in response header in plaintext",
+      "resoning": "The subject header value is set as 'subject:' (with colon in the key) and the HTML containing the token link is returned. Combined with the token in the body, the full reset link is exposed in a loggable HTTP response."
+    },
+    {
+      "test_id": "WB-017",
+      "endpoint": "/password-recovery-html-content/{email}",
+      "method": "POST",
+      "verdict": "Malformed HTTP response header key contains a colon",
+      "resoning": "The header is set as {\"subject:\": email_data.subject} where the key itself contains a trailing colon, producing an invalid HTTP header name that clients cannot reliably parse."
+    },
+    {
+      "test_id": "WB-018",
+      "endpoint": "/private/users/",
+      "method": "POST",
+      "verdict": "Endpoint requires no authentication",
+      "resoning": "The handler has no auth dependency (no CurrentUser, no TokenDep). Any unauthenticated caller can POST /private/users/ and create a new user account."
+    },
+    {
+      "test_id": "WB-019",
+      "endpoint": "/private/users/",
+      "method": "POST",
+      "verdict": "is_superuser can be set via PrivateUserCreate combined with User constructor defaults",
+      "resoning": "User is constructed directly without restricting is_superuser or is_active. Because the endpoint is unauthenticated, an attacker can craft a request; and UserBase defaults is_superuser=False but nothing prevents passing extra fields that SQLModel/Pydantic may coerce through. More critically, combined with no auth, any caller can freely create accounts."
+    },
+    {
+      "test_id": "WB-020",
+      "endpoint": "/private/users/",
+      "method": "POST",
+      "verdict": "is_verified field accepted but silently ignored",
+      "resoning": "PrivateUserCreate declares is_verified: bool = False but create_user never uses it when constructing the User object, so caller intent is silently discarded."
+    },
+    {
+      "test_id": "WB-021",
+      "endpoint": "/users/",
+      "method": "GET",
+      "verdict": "Unbounded skip parameter enables offset-based resource exhaustion and data scraping",
+      "resoning": "skip: int = 0 and limit: int = 100 have no upper bound validation. An attacker with superuser credentials can pass skip=1000000 or limit=1000000 to fetch all user records or cause large DB scans."
+    },
+    {
+      "test_id": "WB-022",
+      "endpoint": "/users/",
+      "method": "POST",
+      "verdict": "Plaintext password passed to email generation in handler",
+      "resoning": "The handler explicitly passes user_in.password (plaintext) to generate_new_account_email, causing the raw password to be embedded in and sent via the welcome email, exposing credentials in transit and in email logs."
+    },
+    {
+      "test_id": "WB-023",
+      "endpoint": "/users/me/password",
+      "method": "PATCH",
+      "verdict": "Same-password check performed after password verification, allowing bypass via incorrect current password",
+      "resoning": "verify_password is called before the same-password check. If an attacker submits current_password==new_password with the correct current password, the check catches it. But the logic order means the verified result is consumed before the equality guard runs. More critically, if body.current_password != body.new_password is evaluated after verify_password succeeds, a user can set their password to the same hash by submitting a password that hashes identically but differs in string representation (e.g. Unicode normalization variants), bypassing the guard. The equality check should precede the expensive verification call and should not be relied upon for security alone."
+    },
+    {
+      "test_id": "WB-024",
+      "endpoint": "/users/me/password",
+      "method": "PATCH",
+      "verdict": "Password update does not refresh the session object before committing, risking stale data overwrite",
+      "resoning": "current_user is obtained from get_current_user which uses session.get(). The handler then mutates current_user.hashed_password and calls session.add(current_user) followed by session.commit(). There is no session.refresh() call after commit. If the User object was modified concurrently (e.g. by an admin), those changes would be silently overwritten with the stale in-memory object, causing data loss of other user fields."
+    },
+    {
+      "test_id": "WB-025",
+      "endpoint": "/users/me",
+      "method": "DELETE",
+      "verdict": "User items may not be cascade-deleted when using session.delete()",
+      "resoning": "session.delete(current_user) relies on SQLModel/SQLAlchemy ORM cascade. If the DB foreign key lacks ON DELETE CASCADE and ORM cascade_delete is not configured to emit DELETE for children before the parent, items rows may become orphaned or cause a FK violation depending on DB configuration."
+    },
+    {
+      "test_id": "WB-026",
+      "endpoint": "/users/signup",
+      "method": "POST",
+      "verdict": "User enumeration via signup endpoint",
+      "resoning": "The error message 'The user with this email already exists in the system' allows an attacker to enumerate registered email addresses by attempting signups."
+    },
+    {
+      "test_id": "WB-027",
+      "endpoint": "/users/signup",
+      "method": "POST",
+      "verdict": "No check for open registration being allowed",
+      "resoning": "The handler has no guard on settings.USERS_OPEN_REGISTRATION (or equivalent), so anyone can create accounts even when self-registration should be disabled. The superuser-only create_user route at POST /users/ uses get_current_active_superuser, but this public route has no such control."
+    },
+    {
+      "test_id": "WB-028",
+      "endpoint": "/users/{user_id}",
+      "method": "GET",
+      "verdict": "None check on user occurs after privilege check, superuser gets null return",
+      "resoning": "user is fetched then compared with current_user before checking if user is None. If user is None and current_user is a superuser, the None check at line 170 is reached and 404 is raised, but if user is None and current_user is not a superuser, a 403 is raised instead of 404, leaking that the user does not exist. Worse, if session.get returns None and current_user somehow equals None (edge), None is returned past response_model serialization."
+    },
+    {
+      "test_id": "WB-029",
+      "endpoint": "/users/{user_id}",
+      "method": "PATCH",
+      "verdict": "Superuser can promote any user to superuser via unguarded is_superuser field",
+      "resoning": "The handler passes user_in (UserUpdate) directly to crud.update_user with no filtering of is_superuser or is_active. Any superuser can PATCH /{user_id} with {\"is_superuser\": true} to elevate an arbitrary account, violating least-privilege. The handler never strips these fields before the update."
+    },
+    {
+      "test_id": "WB-030",
+      "endpoint": "/users/{user_id}",
+      "method": "PATCH",
+      "verdict": "Email uniqueness check is case-sensitive, allowing duplicate accounts via case variation",
+      "resoning": "The check `if user_in.email:` followed by `crud.get_user_by_email` does a case-sensitive match. A superuser can set a user's email to 'Admin@Example.com' even if 'admin@example.com' exists, bypassing the conflict guard and potentially causing duplicate-email issues."
+    },
+    {
+      "test_id": "WB-031",
+      "endpoint": "/users/{user_id}",
+      "method": "DELETE",
+      "verdict": "Self-deletion check uses ORM object equality which may not catch all cases",
+      "resoning": "The check `if user == current_user` relies on SQLModel/SQLAlchemy ORM object equality. If the two User objects are loaded in different session states or detached, equality may fall back to Python object identity (different objects, same DB row), allowing a superuser to delete their own account."
+    },
+    {
+      "test_id": "WB-032",
+      "endpoint": "/utils/test-email/",
+      "method": "POST",
+      "verdict": "email_to passed as query parameter on POST endpoint",
+      "resoning": "The function signature `def test_email(email_to: EmailStr)` with no Body() annotation causes FastAPI to bind email_to as a query parameter. The target email address is then logged and transmitted in URLs, exposing it in server logs, proxies, and browser history."
+    }
+  ]
+}

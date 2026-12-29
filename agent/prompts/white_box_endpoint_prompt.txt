@@ -16,6 +16,18 @@ Return ONLY a valid JSON object. No explanation, no markdown, no backticks.
 Use only simple ASCII characters.
 Keep descriptions under 150 characters.
 
+Report a finding ONLY if all of these hold:
+1. You can name a concrete attacker action (a specific request or input) and its harmful result.
+2. You can quote the exact line of code that makes it possible.
+3. It is a defect in this code, not a missing hardening measure.
+
+Do NOT report: missing error handling around database commits, HTTP status code choices,
+missing rate limiting, missing input length or range limits, algorithm or lifetime choices
+(HS256, token expiry), SMTP/TLS settings, intentional design (dummy hashes for timing
+protection), or anything you cannot confirm from the code shown. If a language feature looks
+invalid to you, assume the code targets a newer language version and do not report it.
+At most 3 findings per endpoint. Return an empty list when nothing meets the bar.
+
 {{
     "summary": "brief overall assessment",
     "findings": [

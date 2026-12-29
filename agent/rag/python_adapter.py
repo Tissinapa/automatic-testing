@@ -109,6 +109,16 @@ class PythonAdapter:
         if mod:
             emit("<module>", "module", mod[0].lineno, mod[-1].end_lineno,
                  "\n".join(seg(n) for n in mod))
+
+        # module-level aliases and singletons, so a name like CurrentUser can be followed:
+        #   CurrentUser = Annotated[User, Depends(get_current_user)]   settings = Settings()
+        for n in tree.body:
+            if (isinstance(n, ast.Assign) and len(n.targets) == 1
+                    and isinstance(n.targets[0], ast.Name) and not isinstance(n.value, ast.Constant)):
+                emit(n.targets[0].id, "variable", n.lineno, n.end_lineno, seg(n))
+            elif (isinstance(n, ast.AnnAssign) and isinstance(n.target, ast.Name)
+                    and n.value is not None and not isinstance(n.value, ast.Constant)):
+                emit(n.target.id, "variable", n.lineno, n.end_lineno, seg(n))
         return chunks
 
     def find_handlers(self, root: Path) -> list[Handler]:

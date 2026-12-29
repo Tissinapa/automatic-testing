@@ -44,4 +44,23 @@ def test_context_includes_dependency_and_module_constants(tmp_path):
     ctx = RepoContext.build(_repo(tmp_path))
     ids = {c.id for c in ctx.context_for(ctx.handlers[0])}
     assert "app/auth.py::verify" in ids
-    assert "app/auth.py::<module>" in ids   # SECRET lives here
+    assert "app/auth.py::<module>" in ids 
+def test_annotated_alias_dependency_is_followed(tmp_path):
+    _write(tmp_path, "app/deps.py", """
+        from typing import Annotated
+        from fastapi import Depends
+        def get_current_user(): ...
+        CurrentUser = Annotated[object, Depends(get_current_user)]
+    """)
+    _write(tmp_path, "app/routes.py", """
+        from fastapi import APIRouter
+        from app.deps import CurrentUser
+        router = APIRouter()
+        @router.get("/me")
+        def me(user: CurrentUser):
+            return user
+    """)
+    ctx = RepoContext.build(tmp_path)
+    ids = {c.id for c in ctx.context_for(ctx.handlers[0])}
+    assert "app/deps.py::CurrentUser" in ids
+    assert "app/deps.py::get_current_user" in ids# SECRET lives here
